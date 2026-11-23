@@ -12,9 +12,11 @@ from app.db import SessionLocal
 from app.paths import STATIC_DIR
 from app.routes import api, pages
 from app.services.media import mount_media
+from app.telemetry import add_request_telemetry
 
-# The app's own log lines (admin logins and changes) at INFO. The server only
-# sets up its own loggers, so without this they'd be dropped as below WARNING.
+# The app's own log lines (admin logins and changes, failed or slow requests) at
+# INFO. The server only sets up its own loggers, so without this they'd be
+# dropped as below WARNING.
 logging.basicConfig(format="%(levelname)s:     %(name)s %(message)s")
 logging.getLogger("makarios").setLevel(logging.INFO)
 
@@ -38,6 +40,8 @@ def create_app(session_maker: Callable[[], Session] = SessionLocal) -> FastAPI:
     # their size, which a phone on a slow connection feels directly. Responses
     # under 1 KB aren't worth the CPU. The deploy check confirms what arrives.
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    # Added after gzip, so it wraps it: the time it reports includes compressing.
+    add_request_telemetry(app)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     mount_media(app, settings.media_dir)

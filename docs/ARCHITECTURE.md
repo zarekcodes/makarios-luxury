@@ -55,6 +55,7 @@ app/
   cli.py         # Owner and developer commands: python -m app.cli
   admin.py       # The /admin area: SQLAdmin views, login backend, audit log
   seed.py        # Placeholder watches for development and tests
+  telemetry.py   # Request timer (Server-Timing header) and the failed-or-slow request log
   models/        # SQLAlchemy models: the database tables
   services/      # Business logic, kept out of routes so it's testable
   routes/
