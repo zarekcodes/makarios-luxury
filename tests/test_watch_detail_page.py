@@ -5,6 +5,8 @@ with the flag set the way that test needs, the same override that swaps in
 the test database.
 """
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.main import app
 from app.models import BoxPapers, Condition, Photo, Watch, WatchStatus
+from tests.test_landing import mailto_subjects
 
 client = TestClient(app)
 
@@ -106,6 +109,43 @@ def test_the_catalog_still_answers_with_the_flag_off(monkeypatch: pytest.MonkeyP
     set_detail_flag(monkeypatch, enabled=False)
 
     assert client.get("/watches").status_code == 200
+
+
+def detail_links(html: str) -> list[str]:
+    """The page's links to a watch's detail page."""
+    return [h for h in re.findall(r'href="([^"]+)"', html) if re.search(r"/watches/[^/#]+$", h)]
+
+
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_with_the_flag_off_no_card_links_to_a_detail_page(
+    monkeypatch: pytest.MonkeyPatch, page: str
+) -> None:
+    """Production runs with it off, so a card must not lead buyers to a 404."""
+    set_detail_flag(monkeypatch, enabled=False)
+
+    assert detail_links(client.get(page).text) == []
+
+
+@pytest.mark.usefixtures("flag_on")
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_with_the_flag_on_every_card_links_to_its_watchs_page(page: str) -> None:
+    html = client.get(page).text
+
+    links = detail_links(html)
+    assert links, "expected the cards to link to detail pages"
+    assert len(links) == len(set(links)), "one link per card"
+    assert len(links) == html.count("<article")
+    for link in links:
+        assert client.get(link).status_code == 200
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_card_still_offers_inquiry_by_email() -> None:
+    """The card's link covers it, but Inquire sits above it and keeps opening the email."""
+    html = client.get("/watches").text
+
+    inquiries = [subject for subject in mailto_subjects(html) if subject.startswith("Inquiry: ")]
+    assert len(inquiries) == html.count("<article")
 
 
 @pytest.mark.usefixtures("flag_on")
