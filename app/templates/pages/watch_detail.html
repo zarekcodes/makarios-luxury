@@ -43,7 +43,7 @@
         {# tabindex="0" so a keyboard can focus the row and scroll it with the arrow keys. #}
         <ol tabindex="0"
             class="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:thin]
-                   motion-safe:scroll-smooth focus-visible:outline-2 focus-visible:outline-gold-400
+                   motion-safe:scroll-smooth
                    sm:-mx-8 sm:px-8 md:mx-0 md:px-0">
           {% for photo in photos %}
             <li id="photo-{{ loop.index }}"
