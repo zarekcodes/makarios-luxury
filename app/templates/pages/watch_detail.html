@@ -23,6 +23,17 @@
   (fetchpriority high) and the rest load lazily as the row nears them. A
   watch with no photos yet has no gallery at all, and the details take the
   full width.
+
+  Tapping a photo opens it larger in a viewer over the page (#86), built the
+  same way: each photo has a viewer with the id view-N, hidden until the URL
+  points at it (CSS :target). Its arrows link to the viewers either side and
+  its close control links back to #photo-N, so the gallery is left on the
+  photo the buyer was looking at. A viewer's image is lazy and hidden, so it
+  isn't fetched until its viewer opens, and the page underneath stops
+  scrolling while one is open (body:has(...:target)). Without JavaScript it
+  can't close on Escape, change photo with the arrow keys or a swipe, or keep
+  Back from stepping through the photos first: each arrow is a link, so each
+  adds a history entry.
 #}
 
 {% from "partials/_media.html" import responsive_img with context %}
@@ -32,6 +43,9 @@
 
 {# Unfinished, so kept out of search results even where the flag is on. #}
 {% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+
+{# While a photo viewer is open, the page behind it doesn't scroll. #}
+{% block body_class %}[&:has([id^=view-]:target)]:overflow-hidden{% endblock %}
 
 {% block content %}
   {% set photos = watch.photos %}
@@ -48,15 +62,18 @@
           {% for photo in photos %}
             <li id="photo-{{ loop.index }}"
                 class="w-[88%] shrink-0 snap-start overflow-hidden rounded-sm bg-royal-900 md:w-full">
-              {{ responsive_img(
-                   name=photo.image,
-                   mount=photo.mount,
-                   widths=[400, 800, 1200],
-                   sizes="(min-width: 1152px) 640px, (min-width: 768px) 55vw, 85vw",
-                   alt=photo.alt,
-                   width=800, height=1000,
-                   eager=loop.first,
-                   class_="h-auto w-full") }}
+              <a href="#view-{{ loop.index }}" class="block cursor-zoom-in">
+                {{ responsive_img(
+                     name=photo.image,
+                     mount=photo.mount,
+                     widths=[400, 800, 1200],
+                     sizes="(min-width: 1152px) 640px, (min-width: 768px) 55vw, 85vw",
+                     alt=photo.alt,
+                     width=800, height=1000,
+                     eager=loop.first,
+                     class_="h-auto w-full") }}
+                <span class="sr-only">, view larger</span>
+              </a>
             </li>
           {% endfor %}
         </ol>
@@ -85,6 +102,50 @@
             </ol>
           </nav>
         {% endif %}
+
+        {# The photo viewers (#86), one per photo, hidden until #view-N is in the URL. #}
+        {% for photo in photos %}
+          {% set n = loop.index %}
+          <div id="view-{{ n }}" role="group" aria-label="Photo {{ n }} of {{ photos | length }}, enlarged"
+               class="fixed inset-0 z-50 hidden items-center justify-center bg-royal-950/95 target:flex">
+            {# Tapping the dark background closes it too. Screen readers and the
+               keyboard have the labelled close link below, so this one is hidden from them. #}
+            <a href="#photo-{{ n }}" tabindex="-1" aria-hidden="true" class="absolute inset-0"></a>
+
+            <figure class="relative">
+              {# As wide as the screen allows, or as tall: 88dvh at 4:5 is 70.4vh wide. #}
+              {{ responsive_img(
+                   name=photo.image,
+                   mount=photo.mount,
+                   widths=[400, 800, 1200],
+                   sizes="(min-aspect-ratio: 10/13) 71vh, 92vw",
+                   alt=photo.alt,
+                   width=800, height=1000,
+                   class_="h-auto w-[min(92vw,calc(88dvh*0.8))] rounded-sm bg-royal-900") }}
+              <figcaption class="mt-2 text-center text-sm text-silver-400">{{ n }} of {{ photos | length }}</figcaption>
+            </figure>
+
+            <a href="#photo-{{ n }}"
+               class="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full
+                      bg-royal-900/80 text-2xl text-white hover:bg-royal-800">
+              <span aria-hidden="true">&times;</span><span class="sr-only">Close the photo viewer</span>
+            </a>
+            {% if not loop.first %}
+              <a href="#view-{{ n - 1 }}"
+                 class="absolute top-1/2 left-2 flex size-11 -translate-y-1/2 items-center justify-center
+                        rounded-full bg-royal-900/80 text-2xl text-white hover:bg-royal-800 sm:left-4">
+                <span aria-hidden="true">&lsaquo;</span><span class="sr-only">Previous photo</span>
+              </a>
+            {% endif %}
+            {% if not loop.last %}
+              <a href="#view-{{ n + 1 }}"
+                 class="absolute top-1/2 right-2 flex size-11 -translate-y-1/2 items-center justify-center
+                        rounded-full bg-royal-900/80 text-2xl text-white hover:bg-royal-800 sm:right-4">
+                <span aria-hidden="true">&rsaquo;</span><span class="sr-only">Next photo</span>
+              </a>
+            {% endif %}
+          </div>
+        {% endfor %}
       </section>
     {% endif %}
 
