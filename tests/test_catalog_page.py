@@ -35,8 +35,9 @@ def listed(
 
 
 def names_in_order(html: str) -> list[str]:
-    """The watch names on the page, top to bottom, from the cards' headings."""
-    return re.findall(r'<h2 class="text-display-3 text-white">([^<]+)</h2>', html)
+    """The watch names on the page, top to bottom, from the links in the cards' headings."""
+    heading = r'<h2 class="text-display-3 text-white">\s*<a [^>]*>([^<]+)</a>\s*</h2>'
+    return re.findall(heading, html)
 
 
 @pytest.fixture

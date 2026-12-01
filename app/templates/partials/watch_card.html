@@ -7,12 +7,10 @@
   Its own file because the landing page and the catalog (#25) render the same
   card, and htmx will swap these in when the filters change (#26).
 
-  With `link_to_details` true (the detail-page flag is on, #27), the name is
-  a link to the watch's page, and its ::after box is stretched over the whole
-  card, so a tap anywhere on it opens the page while a screen reader still
-  hears one link named after the watch. Inquire sits above that box (z-10)
-  so it still opens the email. With it false, which is what production runs
-  until the page ships, the card links nowhere rather than to a 404.
+  The name is a link to the watch's page (#27), and its ::after box is
+  stretched over the whole card, so a tap anywhere on it opens the page while
+  a screen reader still hears one link named after the watch. Inquire sits
+  above that box (z-10) so it still opens the email.
 
   A watch not yet photographed keeps the card's 4:5 shape with an empty frame,
   so the grid doesn't jump.
@@ -51,12 +49,8 @@
                 group-hover:border-gold-500">
       {% set heading = card_heading | default("h3") %}
       <{{ heading }} class="text-display-3 text-white">
-        {%- if link_to_details -%}
-          <a href="{{ url_for('watch_detail', slug=watch.slug) }}"
-             class="underline-offset-4 after:absolute after:inset-0 hover:underline">{{ watch.name }}</a>
-        {%- else -%}
-          {{ watch.name }}
-        {%- endif -%}
+        <a href="{{ url_for('watch_detail', slug=watch.slug) }}"
+           class="underline-offset-4 after:absolute after:inset-0 hover:underline">{{ watch.name }}</a>
       </{{ heading }}>
       {% if not watch.is_available %}
         <p class="mt-3 text-eyebrow font-medium uppercase text-gold-400">{{ watch.status }}</p>

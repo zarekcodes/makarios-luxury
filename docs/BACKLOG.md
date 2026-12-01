@@ -84,8 +84,8 @@ backlog. The project's final increment is what Sprint 6 shipped.
 | 5 | 8 |
 | 6 | 11 |
 
-Still open: the watch detail page (#27, started behind its flag and off in production), the
-inquiry form (#31), the inquiry notification (#32) and inquiries in admin (#33), plus every story
+Still open: the watch detail page (#27, started behind its flag and off in production; shipped
+after the semester, on 2026-11-30), the inquiry form (#31), the inquiry notification (#32) and inquiries in admin (#33), plus every story
 below the cut line. `MVP.md` compares the build with the MVP's scope item by item.
 
 ## Epics
@@ -98,7 +98,7 @@ Each epic is an issue, and its stories are its sub-issues on the board.
   photo-led refresh with one obvious way to ask about a watch.
 - **Catalog** ([#3]), Sprints 4–6: watches in a database, the first deploy and admin login, then
   adding watches with photos and the catalog listing (Sprint 6). The detail page was started
-  behind a flag in Sprint 6 and isn't finished. Filters are below the semester's cut line. Stretch: shop by
+  behind a flag in Sprint 6 and shipped after the semester, on 2026-11-30 (#27). Filters are below the semester's cut line. Stretch: shop by
   brand, and an archive of watches already sold.
 - **Inquiries** ([#4]), planned for Sprints 7–8 and not started: an inquiry or offer form for a
   specific watch, an email to the owner, and inquiries tracked in the admin area. Until then,
