@@ -84,6 +84,11 @@ class Watch(Base):
         return self.status is WatchStatus.AVAILABLE
 
     @property
+    def is_sold(self) -> bool:
+        """Sold, so it can't be inquired about. Its page stays up for links already shared."""
+        return self.status is WatchStatus.SOLD
+
+    @property
     def price_label(self) -> str:
         if self.price is None:
             return "Price on request"
@@ -97,6 +102,16 @@ class Watch(Base):
         buyer means without having to ask.
         """
         return f"Inquiry: {self.name}, ref. {self.reference}"
+
+    @property
+    def sourcing_subject(self) -> str:
+        """The subject line of an email asking the owner to find another of this watch.
+
+        A sold watch's page offers this in place of an inquiry. It starts like
+        the catalog's general "Sourcing request", so the owner files both the
+        same way, and carries the reference, so they know what to look for.
+        """
+        return f"Sourcing request: {self.name}, ref. {self.reference}"
 
     @property
     def primary_photo(self) -> "Photo | None":

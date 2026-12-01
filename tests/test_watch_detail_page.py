@@ -367,3 +367,63 @@ def test_a_watch_with_no_photos_has_no_viewer(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt")
 
     assert 'id="view-' not in client.get("/watches/halden-tidewater-gmt").text
+
+
+def watch_inquiries(html: str) -> list[str]:
+    """Subjects of the page's email links about a specific watch, decoded."""
+    return [subject for subject in mailto_subjects(html) if subject.startswith("Inquiry: ")]
+
+
+@pytest.mark.usefixtures("flag_on")
+@pytest.mark.parametrize("status", [WatchStatus.AVAILABLE, WatchStatus.ON_HOLD])
+def test_a_watch_for_sale_can_be_inquired_about(session: Session, status: WatchStatus) -> None:
+    """Email with the watch named in the subject, as on its card, or Instagram."""
+    add_watch(session, "halden-tidewater-gmt", status=status)
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    assert "Inquire about this watch" in html
+    assert watch_inquiries(html) == ["Inquiry: Halden Tidewater GMT, ref. HL-4021"]
+    assert f'href="{get_settings().instagram_dm_url}"' in html
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_the_reference_is_printed_for_buyers_who_message_instead(session: Session) -> None:
+    """An Instagram message can't carry a subject, so the page gives the buyer the reference."""
+    add_watch(session, "halden-tidewater-gmt")
+
+    assert "Mention ref. HL-4021" in client.get("/watches/halden-tidewater-gmt").text
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_sold_watch_cannot_be_inquired_about(session: Session) -> None:
+    add_watch(session, "halden-tidewater-gmt", status=WatchStatus.SOLD)
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    assert "Inquire about this watch" not in html
+    assert watch_inquiries(html) == []
+    assert "Mention ref." not in html
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_sold_watch_offers_to_source_another(session: Session) -> None:
+    """The subject names the watch, so the owner knows what the buyer wants found."""
+    add_watch(session, "halden-tidewater-gmt", status=WatchStatus.SOLD)
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    assert "Looking for another Halden Tidewater GMT?" in html
+    assert "Sourcing request: Halden Tidewater GMT, ref. HL-4021" in mailto_subjects(html)
+    assert f'href="{get_settings().instagram_dm_url}"' in html
+
+
+@pytest.mark.usefixtures("flag_on")
+@pytest.mark.parametrize("status", [WatchStatus.AVAILABLE, WatchStatus.ON_HOLD])
+def test_a_watch_for_sale_does_not_offer_sourcing(session: Session, status: WatchStatus) -> None:
+    add_watch(session, "halden-tidewater-gmt", status=status)
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    assert "Ask us to source one" not in html
+    assert not any(s.startswith("Sourcing request") for s in mailto_subjects(html))
