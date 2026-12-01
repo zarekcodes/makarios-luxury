@@ -1,9 +1,4 @@
-"""The watch detail page (#27), built behind MAKARIOS_WATCH_DETAIL_PAGE_ENABLED until it ships.
-
-The route reads settings through a dependency, so each test hands it settings
-with the flag set the way that test needs, the same override that swaps in
-the test database.
-"""
+"""The watch detail page (#27) at /watches/<slug>, and the cards that link to it."""
 
 import re
 
@@ -11,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.config import Settings, get_settings
+from app.config import get_settings
 from app.main import app
 from app.models import BoxPapers, Condition, Photo, Watch, WatchStatus
 from tests.test_landing import mailto_subjects
@@ -20,17 +15,6 @@ client = TestClient(app)
 
 # One of the placeholder watches the test database is seeded with.
 SEEDED_SLUG = "aurelian-meridian-chronograph"
-
-
-def set_detail_flag(monkeypatch: pytest.MonkeyPatch, *, enabled: bool) -> None:
-    """Serve the app with the flag set; monkeypatch removes the override afterwards."""
-    flagged = Settings(_env_file=None, watch_detail_page_enabled=enabled)
-    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: flagged)
-
-
-@pytest.fixture
-def flag_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    set_detail_flag(monkeypatch, enabled=True)
 
 
 def add_watch(
@@ -81,42 +65,16 @@ def gallery_of(html: str) -> str:
     return html[start : html.index("</ol>", start)]
 
 
-def test_with_the_flag_off_the_detail_page_does_not_exist(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Off is what production runs: a buyer finds a plain 404, like any unknown URL."""
-    set_detail_flag(monkeypatch, enabled=False)
-
-    response = client.get(f"/watches/{SEEDED_SLUG}")
-
-    assert response.status_code == 404
-    assert response.json() == client.get("/no-such-page").json()
-
-
-def test_with_the_flag_on_the_detail_page_renders(monkeypatch: pytest.MonkeyPatch) -> None:
-    set_detail_flag(monkeypatch, enabled=True)
-
+def test_the_detail_page_renders() -> None:
     response = client.get(f"/watches/{SEEDED_SLUG}")
 
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
 
 
-def test_the_unfinished_detail_page_is_kept_out_of_search_results(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    set_detail_flag(monkeypatch, enabled=True)
-
-    response = client.get(f"/watches/{SEEDED_SLUG}")
-
-    assert '<meta name="robots" content="noindex">' in response.text
-
-
-def test_the_catalog_still_answers_with_the_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The flag gates /watches/<slug> only; the shipped listing at /watches stays up."""
-    set_detail_flag(monkeypatch, enabled=False)
-
-    assert client.get("/watches").status_code == 200
+def test_the_detail_page_is_open_to_search_engines() -> None:
+    """The flag's noindex went with the flag, now the page is finished."""
+    assert 'name="robots"' not in client.get(f"/watches/{SEEDED_SLUG}").text
 
 
 def detail_links(html: str) -> list[str]:
@@ -125,18 +83,7 @@ def detail_links(html: str) -> list[str]:
 
 
 @pytest.mark.parametrize("page", ["/", "/watches"])
-def test_with_the_flag_off_no_card_links_to_a_detail_page(
-    monkeypatch: pytest.MonkeyPatch, page: str
-) -> None:
-    """Production runs with it off, so a card must not lead buyers to a 404."""
-    set_detail_flag(monkeypatch, enabled=False)
-
-    assert detail_links(client.get(page).text) == []
-
-
-@pytest.mark.usefixtures("flag_on")
-@pytest.mark.parametrize("page", ["/", "/watches"])
-def test_with_the_flag_on_every_card_links_to_its_watchs_page(page: str) -> None:
+def test_every_card_links_to_its_watchs_page(page: str) -> None:
     html = client.get(page).text
 
     links = detail_links(html)
@@ -147,7 +94,6 @@ def test_with_the_flag_on_every_card_links_to_its_watchs_page(page: str) -> None
         assert client.get(link).status_code == 200
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_card_still_offers_inquiry_by_email() -> None:
     """The card's link covers it, but Inquire sits above it and keeps opening the email."""
     html = client.get("/watches").text
@@ -156,7 +102,6 @@ def test_a_card_still_offers_inquiry_by_email() -> None:
     assert len(inquiries) == html.count("<article")
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_page_shows_the_watch_it_is_for(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt")
 
@@ -167,7 +112,6 @@ def test_the_page_shows_the_watch_it_is_for(session: Session) -> None:
         assert detail in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_page_title_and_description_name_the_watch(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt")
 
@@ -177,14 +121,12 @@ def test_the_page_title_and_description_name_the_watch(session: Session) -> None
     assert '<meta name="description" content="Halden Tidewater GMT, ref. HL-4021' in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_watch_priced_on_request_says_so(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", price=None)
 
     assert "Price on request" in client.get("/watches/halden-tidewater-gmt").text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_an_undocumented_year_is_not_printed_as_none(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", year=None)
 
@@ -194,14 +136,12 @@ def test_an_undocumented_year_is_not_printed_as_none(session: Session) -> None:
     assert ">None<" not in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_watch_on_hold_says_so(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", status=WatchStatus.ON_HOLD)
 
     assert "On hold" in client.get("/watches/halden-tidewater-gmt").text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_sold_watch_keeps_its_page(session: Session) -> None:
     """Links to it have been shared, so they must not break once it sells."""
     add_watch(session, "halden-tidewater-gmt", status=WatchStatus.SOLD)
@@ -212,7 +152,6 @@ def test_a_sold_watch_keeps_its_page(session: Session) -> None:
     assert "Sold" in response.text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_an_unknown_slug_is_a_404() -> None:
     response = client.get("/watches/no-such-watch")
 
@@ -220,7 +159,6 @@ def test_an_unknown_slug_is_a_404() -> None:
     assert response.json() == client.get("/no-such-page").json()
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_gallery_shows_every_photo_in_position_order_with_its_alt_text(
     session: Session,
 ) -> None:
@@ -233,7 +171,6 @@ def test_the_gallery_shows_every_photo_in_position_order_with_its_alt_text(
     assert positions == sorted(positions)
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_only_the_first_photo_loads_at_once(session: Session) -> None:
     """The first photo is the page's largest image; lazy-loading it would slow the page."""
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1), photo(2)])
@@ -247,7 +184,6 @@ def test_only_the_first_photo_loads_at_once(session: Session) -> None:
     assert gallery.count('loading="lazy"') == 2
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_each_thumbnail_links_to_its_photo(session: Session) -> None:
     """Plain links to each photo's id, so tapping one works without JavaScript."""
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1), photo(2)])
@@ -260,7 +196,6 @@ def test_each_thumbnail_links_to_its_photo(session: Session) -> None:
         assert f"Photo {n} of 3" in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_single_photo_has_no_thumbnails(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0)])
 
@@ -270,7 +205,6 @@ def test_a_single_photo_has_no_thumbnails(session: Session) -> None:
     assert 'aria-label="Choose a photo"' not in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_watch_with_no_photos_has_no_gallery(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt")
 
@@ -281,7 +215,6 @@ def test_a_watch_with_no_photos_has_no_gallery(session: Session) -> None:
     assert 'id="photo-1"' not in response.text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_an_owners_upload_is_served_from_media(session: Session) -> None:
     """Uploads live in media storage (#68), the placeholder photos under /static."""
     add_watch(
@@ -296,7 +229,6 @@ def test_an_owners_upload_is_served_from_media(session: Session) -> None:
     assert "/static/img/placeholder/watch-01-800.webp" in gallery
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_tapping_a_photo_opens_it_in_the_viewer(session: Session) -> None:
     """A plain link to the photo's viewer, which CSS shows once the URL points at it."""
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1)])
@@ -311,7 +243,6 @@ def test_tapping_a_photo_opens_it_in_the_viewer(session: Session) -> None:
         assert f"{n} of 2" in viewer
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_viewers_images_wait_until_a_viewer_opens(session: Session) -> None:
     """Hidden and lazy, so the browser doesn't fetch them with the page."""
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1)])
@@ -324,7 +255,6 @@ def test_the_viewers_images_wait_until_a_viewer_opens(session: Session) -> None:
         assert "fetchpriority" not in viewer
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_arrows_step_between_photos_and_stop_at_the_ends(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1), photo(2)])
 
@@ -339,7 +269,6 @@ def test_the_arrows_step_between_photos_and_stop_at_the_ends(session: Session) -
     assert "Next photo" not in last
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_closing_the_viewer_returns_to_the_photo_it_showed(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1)])
 
@@ -351,7 +280,6 @@ def test_closing_the_viewer_returns_to_the_photo_it_showed(session: Session) -> 
         assert "Close the photo viewer" in viewer
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_single_photos_viewer_has_no_arrows(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", photos=[photo(0)])
 
@@ -362,7 +290,6 @@ def test_a_single_photos_viewer_has_no_arrows(session: Session) -> None:
     assert "Next photo" not in viewer
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_watch_with_no_photos_has_no_viewer(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt")
 
@@ -374,7 +301,6 @@ def watch_inquiries(html: str) -> list[str]:
     return [subject for subject in mailto_subjects(html) if subject.startswith("Inquiry: ")]
 
 
-@pytest.mark.usefixtures("flag_on")
 @pytest.mark.parametrize("status", [WatchStatus.AVAILABLE, WatchStatus.ON_HOLD])
 def test_a_watch_for_sale_can_be_inquired_about(session: Session, status: WatchStatus) -> None:
     """Email with the watch named in the subject, as on its card, or Instagram."""
@@ -387,7 +313,6 @@ def test_a_watch_for_sale_can_be_inquired_about(session: Session, status: WatchS
     assert f'href="{get_settings().instagram_dm_url}"' in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_the_reference_is_printed_for_buyers_who_message_instead(session: Session) -> None:
     """An Instagram message can't carry a subject, so the page gives the buyer the reference."""
     add_watch(session, "halden-tidewater-gmt")
@@ -395,7 +320,6 @@ def test_the_reference_is_printed_for_buyers_who_message_instead(session: Sessio
     assert "Mention ref. HL-4021" in client.get("/watches/halden-tidewater-gmt").text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_sold_watch_cannot_be_inquired_about(session: Session) -> None:
     add_watch(session, "halden-tidewater-gmt", status=WatchStatus.SOLD)
 
@@ -406,7 +330,6 @@ def test_a_sold_watch_cannot_be_inquired_about(session: Session) -> None:
     assert "Mention ref." not in html
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_sold_watch_offers_to_source_another(session: Session) -> None:
     """The subject names the watch, so the owner knows what the buyer wants found."""
     add_watch(session, "halden-tidewater-gmt", status=WatchStatus.SOLD)
@@ -418,7 +341,6 @@ def test_a_sold_watch_offers_to_source_another(session: Session) -> None:
     assert f'href="{get_settings().instagram_dm_url}"' in html
 
 
-@pytest.mark.usefixtures("flag_on")
 @pytest.mark.parametrize("status", [WatchStatus.AVAILABLE, WatchStatus.ON_HOLD])
 def test_a_watch_for_sale_does_not_offer_sourcing(session: Session, status: WatchStatus) -> None:
     add_watch(session, "halden-tidewater-gmt", status=status)

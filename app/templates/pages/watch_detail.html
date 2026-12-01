@@ -1,14 +1,11 @@
 {% extends "base.html" %}
 
 {#
-  The watch detail page (#27), under construction. Reachable only with
-  MAKARIOS_WATCH_DETAIL_PAGE_ENABLED=true (see the watch_detail route in
-  app/routes/pages.py); production keeps it hidden. Expects `watch` (a Watch
-  model, its photos loaded and in display order).
-
-  Built: the photo gallery, the watch's name, status, details and price, the
-  inquiry call to action, and sourcing in place of an inquiry for a sold
-  watch. What's left before the flag goes is removing it and the noindex.
+  The watch detail page (#27), at /watches/<slug>, which every card links
+  to. Expects `watch` (a Watch model, its photos loaded and in display
+  order). It has the photo gallery and viewer, the watch's name, status,
+  details and price, and the inquiry call to action, or for a sold watch an
+  offer to source another.
 
   The inquiry call to action sits under the price, where a buyer looks for
   what to do next. It's the site's usual pair: email first, with the watch's
@@ -51,9 +48,6 @@
 
 {% block title %}{{ watch.name }} · Makarios Luxury{% endblock %}
 {% block description %}{{ watch.name }}, ref. {{ watch.reference }}: {{ watch.condition }}, {{ watch.box_papers | lower }}. {{ watch.price_label }}.{% endblock %}
-
-{# Unfinished, so kept out of search results even where the flag is on. #}
-{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
 
 {# While a photo viewer is open, the page behind it doesn't scroll. #}
 {% block body_class %}[&:has([id^=view-]:target)]:overflow-hidden{% endblock %}

@@ -17,12 +17,17 @@ the watch detail page and the inquiry stories, didn't happen in the semester.
 | --- | --- |
 | Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form and the owner's email notification (#31, #32) |
 | Catalog of every watch in stock at `/watches` | Inquiries in the admin (#33) |
-| Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page: started behind a feature flag, off in production (#27) |
+| Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page (#27): shipped after the semester, see below |
 | Admin at `/admin`: per-owner accounts, adding and editing watches, status, photo upload with an image pipeline | Catalog filters (#26), removing watches (#69), two-factor login (#65) |
 | Postgres on Railway, migrations on every deploy, CI on every push | |
 
 Both public pages score 100 on mobile PageSpeed Insights (Performance, Accessibility, Best
-Practices, SEO). The full story is in [the backlog](docs/BACKLOG.md#semester-end) and the
+Practices, SEO).
+
+**Since the semester (2026-11-30):** the watch detail page shipped (#27). Every card links to
+`/watches/<slug>`, which has a photo gallery and a full-screen photo viewer (#86), every detail,
+and an inquiry by email or Instagram; a sold watch's page stays up and offers to source another.
+Its mobile PageSpeed score is still to measure. The full story is in [the backlog](docs/BACKLOG.md#semester-end) and the
 [sprint notes](docs/sprints/).
 
 **Stack:** FastAPI · Jinja2 · htmx · Tailwind CSS · SQLAlchemy + Alembic · pytest · GitHub Actions
