@@ -4,12 +4,28 @@
   The watch detail page (#27), under construction. Reachable only with
   MAKARIOS_WATCH_DETAIL_PAGE_ENABLED=true (see the watch_detail route in
   app/routes/pages.py); production keeps it hidden. Expects `watch` (a Watch
-  model).
+  model, its photos loaded and in display order).
 
-  Built so far: the watch's name, status, details and price. Still to come
-  before the flag goes: the photo gallery, the inquiry call to action, and
+  Built so far: the photo gallery, and the watch's name, status, details and
+  price. Still to come before the flag goes: the inquiry call to action, and
   sourcing in place of an inquiry for a sold watch.
+
+  The gallery works without JavaScript. The photos sit in one row that
+  scrolls sideways, and CSS scroll snap stops each swipe on a whole photo.
+  On a phone each photo is a little narrower than the screen, so the next
+  one shows at the edge and says "swipe". The thumbnails under it are plain
+  links to each photo's id (#photo-2): following one scrolls the row to that
+  photo, which is how tapping works without a script. What that can't do is
+  mark which photo is showing, since nothing tells the page where the row
+  has been scrolled to; that would take JavaScript.
+
+  The first photo is the largest thing on the page, so it loads at once
+  (fetchpriority high) and the rest load lazily as the row nears them. A
+  watch with no photos yet has no gallery at all, and the details take the
+  full width.
 #}
+
+{% from "partials/_media.html" import responsive_img with context %}
 
 {% block title %}{{ watch.name }} · Makarios Luxury{% endblock %}
 {% block description %}{{ watch.name }}, ref. {{ watch.reference }}: {{ watch.condition }}, {{ watch.box_papers | lower }}. {{ watch.price_label }}.{% endblock %}
@@ -18,36 +34,91 @@
 {% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block content %}
-  <section aria-labelledby="watch-title" class="mx-auto max-w-6xl px-5 py-16 sm:px-8 md:py-24">
-    <h1 id="watch-title" class="mt-4 text-display-2 text-white">{{ watch.name }}</h1>
-    {% if not watch.is_available %}
-      <p class="mt-3 text-eyebrow font-medium uppercase text-gold-400">{{ watch.status }}</p>
+  {% set photos = watch.photos %}
+  <article aria-labelledby="watch-title"
+           class="mx-auto max-w-6xl px-5 py-10 sm:px-8 md:py-16
+                  {% if photos %}md:grid md:grid-cols-12 md:items-start md:gap-12{% endif %}">
+    {% if photos %}
+      <section aria-label="Photos of the {{ watch.name }}" class="md:col-span-7">
+        {# tabindex="0" so a keyboard can focus the row and scroll it with the arrow keys. #}
+        <ol tabindex="0"
+            class="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:thin]
+                   motion-safe:scroll-smooth
+                   sm:-mx-8 sm:px-8 md:mx-0 md:px-0">
+          {% for photo in photos %}
+            <li id="photo-{{ loop.index }}"
+                class="w-[88%] shrink-0 snap-start overflow-hidden rounded-sm bg-royal-900 md:w-full">
+              {{ responsive_img(
+                   name=photo.image,
+                   mount=photo.mount,
+                   widths=[400, 800, 1200],
+                   sizes="(min-width: 1152px) 640px, (min-width: 768px) 55vw, 85vw",
+                   alt=photo.alt,
+                   width=800, height=1000,
+                   eager=loop.first,
+                   class_="h-auto w-full") }}
+            </li>
+          {% endfor %}
+        </ol>
+
+        {% if photos | length > 1 %}
+          <nav aria-label="Choose a photo" class="mt-3">
+            <ol class="flex flex-wrap gap-2">
+              {% for photo in photos %}
+                <li>
+                  <a href="#photo-{{ loop.index }}"
+                     class="block w-16 overflow-hidden rounded-sm border border-white/15
+                            hover:border-gold-500 focus-visible:border-gold-400">
+                    {# The photo is described once, in the row above; here the link says which it is. #}
+                    {{ responsive_img(
+                         name=photo.image,
+                         mount=photo.mount,
+                         widths=[400],
+                         sizes="64px",
+                         alt="",
+                         width=400, height=500,
+                         class_="h-auto w-full") }}
+                    <span class="sr-only">Photo {{ loop.index }} of {{ photos | length }}</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ol>
+          </nav>
+        {% endif %}
+      </section>
     {% endif %}
 
-    <p class="mt-5 font-display text-2xl text-gold-300">{{ watch.price_label }}</p>
+    <div class="{% if photos %}mt-8 md:col-span-5 md:mt-0{% endif %}">
+      <h1 id="watch-title" class="text-display-2 text-white">{{ watch.name }}</h1>
+      {% if not watch.is_available %}
+        <p class="mt-3 text-eyebrow font-medium uppercase text-gold-400">{{ watch.status }}</p>
+      {% endif %}
 
-    {# The year is None when it isn't documented, common for vintage pieces. #}
-    <dl class="mt-8 max-w-md space-y-1 text-sm text-silver-400">
-      <div class="flex gap-2">
-        <dt class="min-w-28">Reference</dt>
-        <dd class="text-royal-100">{{ watch.reference }}</dd>
-      </div>
-      <div class="flex gap-2">
-        <dt class="min-w-28">Year</dt>
-        <dd class="text-royal-100">{{ watch.year if watch.year is not none else "Not documented" }}</dd>
-      </div>
-      <div class="flex gap-2">
-        <dt class="min-w-28">Condition</dt>
-        <dd class="text-royal-100">{{ watch.condition }}</dd>
-      </div>
-      <div class="flex gap-2">
-        <dt class="min-w-28">Box &amp; papers</dt>
-        <dd class="text-royal-100">{{ watch.box_papers }}</dd>
-      </div>
-      <div class="flex gap-2">
-        <dt class="min-w-28">Status</dt>
-        <dd class="text-royal-100">{{ watch.status }}</dd>
-      </div>
-    </dl>
-  </section>
+      <p class="mt-5 font-display text-2xl text-gold-300">{{ watch.price_label }}</p>
+
+      {# The year is None when it isn't documented, common for vintage pieces. #}
+      <dl class="mt-8 max-w-md space-y-1 text-sm text-silver-400">
+        <div class="flex gap-2">
+          <dt class="min-w-28">Reference</dt>
+          <dd class="text-royal-100">{{ watch.reference }}</dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="min-w-28">Year</dt>
+          <dd class="text-royal-100">{{ watch.year if watch.year is not none else "Not documented" }}</dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="min-w-28">Condition</dt>
+          <dd class="text-royal-100">{{ watch.condition }}</dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="min-w-28">Box &amp; papers</dt>
+          <dd class="text-royal-100">{{ watch.box_papers }}</dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="min-w-28">Status</dt>
+          <dd class="text-royal-100">{{ watch.status }}</dd>
+        </div>
+      </dl>
+    </div>
+  </article>
 {% endblock %}

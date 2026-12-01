@@ -5,13 +5,16 @@ with the flag set the way that test needs, the same override that swaps in
 the test database.
 """
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.main import app
-from app.models import BoxPapers, Condition, Watch, WatchStatus
+from app.models import BoxPapers, Condition, Photo, Watch, WatchStatus
+from tests.test_landing import mailto_subjects
 
 client = TestClient(app)
 
@@ -37,6 +40,7 @@ def add_watch(
     status: WatchStatus = WatchStatus.AVAILABLE,
     price: int | None = 8450,
     year: int | None = 2019,
+    photos: list[Photo] | None = None,
 ) -> None:
     session.add(
         Watch(
@@ -49,9 +53,24 @@ def add_watch(
             box_papers=BoxPapers.BOX_AND_PAPERS,
             price=price,
             status=status,
+            photos=photos or [],
         )
     )
     session.commit()
+    # The page shares this session, so without this it would be handed the
+    # objects built above, photos in the order they were listed. Expiring them
+    # makes it load the watch from the database, as a real request does.
+    session.expire_all()
+
+
+def photo(position: int, image: str = "placeholder/watch-01") -> Photo:
+    return Photo(image=image, alt=f"The watch, view {position}", position=position)
+
+
+def gallery_of(html: str) -> str:
+    """The main row of photos, without the thumbnails under it."""
+    start = html.index('aria-label="Photos of the Halden Tidewater GMT"')
+    return html[start : html.index("</ol>", start)]
 
 
 def test_with_the_flag_off_the_detail_page_does_not_exist(
@@ -90,6 +109,43 @@ def test_the_catalog_still_answers_with_the_flag_off(monkeypatch: pytest.MonkeyP
     set_detail_flag(monkeypatch, enabled=False)
 
     assert client.get("/watches").status_code == 200
+
+
+def detail_links(html: str) -> list[str]:
+    """The page's links to a watch's detail page."""
+    return [h for h in re.findall(r'href="([^"]+)"', html) if re.search(r"/watches/[^/#]+$", h)]
+
+
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_with_the_flag_off_no_card_links_to_a_detail_page(
+    monkeypatch: pytest.MonkeyPatch, page: str
+) -> None:
+    """Production runs with it off, so a card must not lead buyers to a 404."""
+    set_detail_flag(monkeypatch, enabled=False)
+
+    assert detail_links(client.get(page).text) == []
+
+
+@pytest.mark.usefixtures("flag_on")
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_with_the_flag_on_every_card_links_to_its_watchs_page(page: str) -> None:
+    html = client.get(page).text
+
+    links = detail_links(html)
+    assert links, "expected the cards to link to detail pages"
+    assert len(links) == len(set(links)), "one link per card"
+    assert len(links) == html.count("<article")
+    for link in links:
+        assert client.get(link).status_code == 200
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_card_still_offers_inquiry_by_email() -> None:
+    """The card's link covers it, but Inquire sits above it and keeps opening the email."""
+    html = client.get("/watches").text
+
+    inquiries = [subject for subject in mailto_subjects(html) if subject.startswith("Inquiry: ")]
+    assert len(inquiries) == html.count("<article")
 
 
 @pytest.mark.usefixtures("flag_on")
@@ -154,3 +210,79 @@ def test_an_unknown_slug_is_a_404() -> None:
 
     assert response.status_code == 404
     assert response.json() == client.get("/no-such-page").json()
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_the_gallery_shows_every_photo_in_position_order_with_its_alt_text(
+    session: Session,
+) -> None:
+    """Order comes from each photo's position, not from the order they were saved in."""
+    add_watch(session, "halden-tidewater-gmt", photos=[photo(2), photo(0), photo(1)])
+
+    gallery = gallery_of(client.get("/watches/halden-tidewater-gmt").text)
+
+    positions = [gallery.index(f'alt="The watch, view {n}"') for n in (0, 1, 2)]
+    assert positions == sorted(positions)
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_only_the_first_photo_loads_at_once(session: Session) -> None:
+    """The first photo is the page's largest image; lazy-loading it would slow the page."""
+    add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1), photo(2)])
+
+    gallery = gallery_of(client.get("/watches/halden-tidewater-gmt").text)
+
+    first_img = gallery[gallery.index("<img") : gallery.index(">", gallery.index("<img"))]
+    assert 'alt="The watch, view 0"' in first_img
+    assert 'fetchpriority="high"' in first_img
+    assert gallery.count('fetchpriority="high"') == 1
+    assert gallery.count('loading="lazy"') == 2
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_each_thumbnail_links_to_its_photo(session: Session) -> None:
+    """Plain links to each photo's id, so tapping one works without JavaScript."""
+    add_watch(session, "halden-tidewater-gmt", photos=[photo(0), photo(1), photo(2)])
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    for n in (1, 2, 3):
+        assert f'id="photo-{n}"' in html
+        assert f'href="#photo-{n}"' in html
+        assert f"Photo {n} of 3" in html
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_single_photo_has_no_thumbnails(session: Session) -> None:
+    add_watch(session, "halden-tidewater-gmt", photos=[photo(0)])
+
+    html = client.get("/watches/halden-tidewater-gmt").text
+
+    assert 'alt="The watch, view 0"' in html
+    assert 'href="#photo-1"' not in html
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_a_watch_with_no_photos_has_no_gallery(session: Session) -> None:
+    add_watch(session, "halden-tidewater-gmt")
+
+    response = client.get("/watches/halden-tidewater-gmt")
+
+    assert response.status_code == 200
+    assert "Photos of the Halden Tidewater GMT" not in response.text
+    assert 'id="photo-1"' not in response.text
+
+
+@pytest.mark.usefixtures("flag_on")
+def test_an_owners_upload_is_served_from_media(session: Session) -> None:
+    """Uploads live in media storage (#68), the placeholder photos under /static."""
+    add_watch(
+        session,
+        "halden-tidewater-gmt",
+        photos=[photo(0, image="uploads/abc123"), photo(1)],
+    )
+
+    gallery = gallery_of(client.get("/watches/halden-tidewater-gmt").text)
+
+    assert "/media/uploads/abc123-800.webp" in gallery
+    assert "/static/img/placeholder/watch-01-800.webp" in gallery
