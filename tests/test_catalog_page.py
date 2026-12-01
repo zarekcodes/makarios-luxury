@@ -189,3 +189,27 @@ def test_catalog_p95_response_time_is_under_budget() -> None:
 
     p95 = statistics.quantiles(timings, n=20)[-1]
     assert p95 < 100, f"p95 {p95:.1f} ms"
+
+
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_a_card_says_when_the_year_is_not_documented(session: Session, page: str) -> None:
+    """A watch with no year on record reads "Not documented", never "None"."""
+    remove_every_watch(session)
+    session.add(listed("undated-piece", day=3, featured=True))
+    session.commit()
+
+    html = client.get(page).text
+
+    assert "Not documented" in html
+    assert ">None<" not in html
+
+
+@pytest.mark.parametrize("page", ["/", "/watches"])
+def test_a_card_shows_a_documented_year(session: Session, page: str) -> None:
+    remove_every_watch(session)
+    watch = listed("dated-piece", day=3, featured=True)
+    watch.year = 2023
+    session.add(watch)
+    session.commit()
+
+    assert '<dd class="text-royal-100">2023</dd>' in client.get(page).text

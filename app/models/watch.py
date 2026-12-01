@@ -89,6 +89,14 @@ class Watch(Base):
         return self.status is WatchStatus.SOLD
 
     @property
+    def year_label(self) -> str:
+        """The year, or "Not documented" when it isn't, common for vintage pieces.
+
+        Printed raw, a missing year would read "None" on the page.
+        """
+        return str(self.year) if self.year is not None else "Not documented"
+
+    @property
     def price_label(self) -> str:
         if self.price is None:
             return "Price on request"

@@ -203,7 +203,6 @@
         </div>
       {% endif %}
 
-      {# The year is None when it isn't documented, common for vintage pieces. #}
       <dl class="mt-8 max-w-md space-y-1 text-sm text-silver-400">
         <div class="flex gap-2">
           <dt class="min-w-28">Reference</dt>
@@ -211,7 +210,7 @@
         </div>
         <div class="flex gap-2">
           <dt class="min-w-28">Year</dt>
-          <dd class="text-royal-100">{{ watch.year if watch.year is not none else "Not documented" }}</dd>
+          <dd class="text-royal-100">{{ watch.year_label }}</dd>
         </div>
         <div class="flex gap-2">
           <dt class="min-w-28">Condition</dt>
