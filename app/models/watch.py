@@ -104,6 +104,16 @@ class Watch(Base):
         return f"Inquiry: {self.name}, ref. {self.reference}"
 
     @property
+    def sourcing_subject(self) -> str:
+        """The subject line of an email asking the owner to find another of this watch.
+
+        A sold watch's page offers this in place of an inquiry. It starts like
+        the catalog's general "Sourcing request", so the owner files both the
+        same way, and carries the reference, so they know what to look for.
+        """
+        return f"Sourcing request: {self.name}, ref. {self.reference}"
+
+    @property
     def primary_photo(self) -> "Photo | None":
         """The photo cards show: the first one, or None for a watch not yet photographed."""
         return self.photos[0] if self.photos else None
