@@ -84,6 +84,11 @@ class Watch(Base):
         return self.status is WatchStatus.AVAILABLE
 
     @property
+    def is_sold(self) -> bool:
+        """Sold, so it can't be inquired about. Its page stays up for links already shared."""
+        return self.status is WatchStatus.SOLD
+
+    @property
     def price_label(self) -> str:
         if self.price is None:
             return "Price on request"
