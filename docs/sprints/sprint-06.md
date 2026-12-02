@@ -131,7 +131,7 @@ started behind its flag. Filed for after the MVP: managing the hero from the adm
 
 Sprint 6 was the semester's last sprint. The review above carries the detail page ([#27]) into a
 Sprint 7 that didn't happen, so it stays behind its flag, off in production, and the inquiry
-stories stay in the backlog. See [`BACKLOG.md`](../BACKLOG.md#semester-end).
+stories stay in the backlog. See [`BACKLOG.md`](../BACKLOG.md#end-of-the-sprints).
 
 ## Sprint review and retrospective
 

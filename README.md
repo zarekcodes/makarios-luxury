@@ -8,31 +8,31 @@ Built as a semester project for Development Processes & Methodologies using Agil
 
 **Live:** https://makarios-luxury-production.up.railway.app
 
-## Project status (end of the semester, 2026-11-19)
+## Project status (end of the sprints, 2026-11-19)
 
 Six sprints ran, from 2026-09-14 to 2026-11-18. The roadmap had planned eight, so the last two,
-the watch detail page and the inquiry stories, didn't happen in the semester.
+the watch detail page and the inquiry stories, didn't happen in the sprints.
 
 | Built and live | Not built |
 | --- | --- |
-| Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form (#31), and inquiries in the admin (#33): shipped after the semester, see below |
+| Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form (#31), and inquiries in the admin (#33): shipped after the sprints, see below |
 | Catalog of every watch in stock at `/watches` | The owner's email notification of an inquiry (#32) |
-| Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page (#27): shipped after the semester, see below |
+| Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page (#27): shipped after the sprints, see below |
 | Admin at `/admin`: per-owner accounts, adding and editing watches, status, photo upload with an image pipeline | Catalog filters (#26), removing watches (#69), two-factor login (#65) |
 | Postgres on Railway, migrations on every deploy, CI on every push | |
 
 Both public pages score 100 on mobile PageSpeed Insights (Performance, Accessibility, Best
 Practices, SEO).
 
-**Since the semester (2026-11-30):** the watch detail page shipped (#27). Every card links to
+**Since the sprints (2026-11-30):** the watch detail page shipped (#27). Every card links to
 `/watches/<slug>`, which has a photo gallery and a full-screen photo viewer (#86), every detail,
 and an inquiry by email or Instagram; a sold watch's page stays up and offers to source another.
 Its mobile PageSpeed score is still to measure.
 
-**Since the semester (2026-12-01):** the inquiry form shipped (#31), with inquiries in the admin
+**Since the sprints (2026-12-01):** the inquiry form shipped (#31), with inquiries in the admin
 (#33). A watch's page has a form for a name, an email or a phone, a message and an offer; the
 owners see each inquiry at `/admin` under Inquiries, newest first, and mark it Contacted or
-Closed with private notes. The owners aren't emailed about a new one yet (#32). The full story is in [the backlog](docs/BACKLOG.md#semester-end) and the
+Closed with private notes. The owners aren't emailed about a new one yet (#32). The full story is in [the backlog](docs/BACKLOG.md#end-of-the-sprints) and the
 [sprint notes](docs/sprints/).
 
 **Stack:** FastAPI · Jinja2 · htmx · Tailwind CSS · SQLAlchemy + Alembic · pytest · GitHub Actions

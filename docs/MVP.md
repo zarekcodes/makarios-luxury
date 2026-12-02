@@ -42,7 +42,7 @@ A buyer on a phone can land on the site, find a watch, view its details and phot
 inquiry, and the owner receives it and can manage it in the admin area, all on the deployed
 production site.
 
-## Status at the end of the semester (2026-11-19)
+## Status at the end of the sprints (2026-11-19)
 
 The scope and the definition of done above are what was agreed in Sprint 1, kept as written. This
 is how the build compares, after six sprints.
@@ -51,8 +51,8 @@ is how the build compares, after six sprints.
 | --- | --- |
 | 1. Landing page | **Done.** Brand introduction, featured watches from the database, the trust section, a call to action to the catalog. |
 | 2. Catalog | **Listing done** (`/watches`, every watch in stock, newest first). **Filters not built**: the price filter exists in the service layer and is tested, with no page using it (#26). |
-| 3. Watch detail page | **Started, not shipped** at the semester's end. **Shipped on 2026-11-30** (#27): photo gallery and viewer, every detail, price or "Price on request", status, and an inquiry by email or Instagram; a sold watch offers sourcing instead. Mobile score still to measure. |
-| 4. Inquiry form | **Not built** (#31, #32) at the semester's end. **Shipped on 2026-12-01** (#31): on each watch's page, a name, an email or a phone, a message and an offer, checked on the server and limited to 5 an hour per address. The owner's email notification isn't built (#32). Buyers inquire by email instead: each card's Inquire link opens a message with the watch's name and reference in the subject, and the contact band offers email and an Instagram message. |
+| 3. Watch detail page | **Started, not shipped** when the sprints ended. **Shipped on 2026-11-30** (#27): photo gallery and viewer, every detail, price or "Price on request", status, and an inquiry by email or Instagram; a sold watch offers sourcing instead. Mobile score still to measure. |
+| 4. Inquiry form | **Not built** (#31, #32) when the sprints ended. **Shipped on 2026-12-01** (#31): on each watch's page, a name, an email or a phone, a message and an offer, checked on the server and limited to 5 an hour per address. The owner's email notification isn't built (#32). Buyers inquire by email instead: each card's Inquire link opens a message with the watch's name and reference in the subject, and the contact band offers email and an Instagram message. |
 | 5. Admin area | **Inventory done**: per-owner accounts, adding and editing watches, status changes, photo upload, reordering and deleting. Deleting a watch isn't built (#69). **Inquiries list not built** (#33). **Shipped on 2026-12-01** (#33): newest first, filtered by status, with private notes. |
 | 6. Mobile-first and fast | **Done.** The landing page and `/watches` score 100 for mobile performance on the live site (2026-11-18), against a target of 90. |
 
