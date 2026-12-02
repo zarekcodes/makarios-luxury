@@ -12,8 +12,9 @@ owners' tool, not a page buyers ever load.
 import enum
 import logging
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 from markupsafe import Markup
@@ -21,6 +22,7 @@ from sqladmin import Admin, BaseView, ModelView, expose
 from sqladmin.audit import AuditBackend, AuditEntry
 from sqladmin.authentication import AuthenticationBackend, get_current_user_id
 from sqladmin.fields import SelectField
+from sqladmin.filters import StaticValuesFilter
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
@@ -32,7 +34,16 @@ from wtforms import Field, Form, IntegerField, ValidationError, validators
 from wtforms.widgets import TextInput
 
 from app.config import Settings
-from app.models import AdminUser, BoxPapers, Condition, Photo, Watch, WatchStatus
+from app.models import (
+    AdminUser,
+    BoxPapers,
+    Condition,
+    Inquiry,
+    InquiryStatus,
+    Photo,
+    Watch,
+    WatchStatus,
+)
 from app.paths import TEMPLATES_DIR
 from app.services import admin_accounts, images, inventory
 from app.services import photos as photo_service
@@ -548,6 +559,93 @@ class WatchPhotosAdmin(BaseView):
         return watch
 
 
+# The owners are in Texas, so inquiry times read in their own clock rather than UTC.
+BUSINESS_TIME = ZoneInfo("America/Chicago")
+
+
+def local_time(moment: datetime | None) -> str:
+    """The moment in the owners' time zone, e.g. Dec 1, 2026, 2:05 PM; blank if unknown."""
+    if moment is None:
+        return ""
+    local = moment.astimezone(BUSINESS_TIME)
+    hour = local.hour % 12 or 12
+    return f"{local:%b} {local.day}, {local.year}, {hour}:{local:%M %p}"
+
+
+class InquiryAdmin(ModelView, model=Inquiry):
+    """Buyers' inquiries (#33): a small CRM inbox, newest first.
+
+    Owners move each inquiry through its status (New, Contacted, Closed) and
+    keep private notes on it. What the buyer sent stays as they sent it:
+    nothing here creates, edits or deletes an inquiry, only its status and
+    notes. Every change goes through the audit log with the owner who made it.
+    """
+
+    name = "Inquiry"
+    name_plural = "Inquiries"
+    icon = "fa-solid fa-envelope"
+
+    column_list = [
+        Inquiry.received_at,
+        Inquiry.status,
+        Inquiry.name,
+        Inquiry.email,
+        Inquiry.watch_label,
+        Inquiry.offer,
+    ]
+    column_labels = {
+        Inquiry.received_at: "Received",
+        Inquiry.email: "Contact",
+        Inquiry.watch_label: "Watch",
+        Inquiry.offer: "Offer",
+    }
+    # The Contact column is the email column showing "email · phone", since a
+    # buyer may have given either or both.
+    column_formatters = {
+        Inquiry.received_at: lambda inquiry, _: local_time(inquiry.received_at),
+        Inquiry.status: lambda inquiry, _: inquiry.status.value,
+        Inquiry.email: lambda inquiry, _: inquiry.contact,
+        Inquiry.offer: lambda inquiry, _: inquiry.offer_label,
+    }
+    column_default_sort = [(Inquiry.received_at, True)]
+    column_searchable_list = [Inquiry.name, Inquiry.email, Inquiry.phone, Inquiry.watch_label]
+    column_filters = [
+        StaticValuesFilter(
+            Inquiry.status,
+            [(status.name, status.value) for status in InquiryStatus],
+            title="Status",
+        )
+    ]
+
+    column_details_list = [
+        Inquiry.received_at,
+        Inquiry.status,
+        Inquiry.watch_label,
+        Inquiry.name,
+        Inquiry.email,
+        Inquiry.phone,
+        Inquiry.message,
+        Inquiry.offer,
+        Inquiry.notes,
+    ]
+    column_formatters_detail = {
+        Inquiry.received_at: lambda inquiry, _: local_time(inquiry.received_at),
+        Inquiry.status: lambda inquiry, _: inquiry.status.value,
+        Inquiry.offer: lambda inquiry, _: inquiry.offer_label,
+    }
+
+    form_columns = [Inquiry.status, Inquiry.notes]
+    form_overrides = {"status": SelectField}
+    form_args = {"status": labelled_choices(InquiryStatus)}
+    form_widget_args = {"notes": {"rows": 6, "placeholder": "Only the owners see these."}}
+
+    can_create = False
+    can_edit = True
+    can_delete = False
+    can_export = False
+    can_view_details = True
+
+
 def mount_admin(
     app: FastAPI,
     settings: Settings,
@@ -568,6 +666,7 @@ def mount_admin(
     )
     auth.admin = admin
     admin.add_view(WatchAdmin)
+    admin.add_view(InquiryAdmin)
     # A subclass per app, so two apps (as in the tests) never share a store.
     photos_view = type(
         "WatchPhotosAdmin",
