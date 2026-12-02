@@ -15,7 +15,7 @@ keeps what a board shows poorly: the sprint-by-sprint roadmap and a summary of e
 | 4 | **Catalog data:** database, watch model, watch status (admin + deploy moved to Sprint 5) |
 | 5 | **Live site:** first deploy (Railway), admin login (catalog pages moved to Sprint 6) |
 | 6 | **Real inventory:** add watches, image pipeline, photo upload (8 points; catalog listing pulled in once they're done) |
-| 7 | **Browse + inquire** (proposed): watch detail page, inquiry form (10 points). *Did not happen: see [Semester end](#semester-end).* |
+| 7 | **Browse + inquire** (proposed): watch detail page, inquiry form (10 points). *Did not happen: see [End of the sprints](#end-of-the-sprints).* |
 | 8 | **Final demo** (proposed, one week, ends 2026-12-09): inquiry notification (3 points; inquiries in admin as a stretch). *Did not happen.* |
 
 Deploying early rather than at the end means every sprint after that ships a working increment
@@ -69,7 +69,7 @@ refinement once the three committed stories are done, which keeps Sprint 7 near 
 leaves room to rehearse the demo against a site that has stopped changing. The MVP's definition
 of done still holds without #33: the owners get every inquiry by email.
 
-## Semester end
+## End of the sprints
 
 Sprint 6 (2026-11-05 to 2026-11-18) turned out to be the semester's last sprint. The two re-plans
 above both assumed Sprints 7 and 8, which didn't happen, so their stories stay open in the
@@ -85,7 +85,7 @@ backlog. The project's final increment is what Sprint 6 shipped.
 | 6 | 11 |
 
 Still open: the watch detail page (#27, started behind its flag and off in production; shipped
-after the semester, on 2026-11-30), the inquiry form (#31) and inquiries in admin (#33) (both shipped after the semester, on
+after the sprints, on 2026-11-30), the inquiry form (#31) and inquiries in admin (#33) (both shipped after the sprints, on
 2026-12-01), the inquiry notification (#32), plus every story
 below the cut line. `MVP.md` compares the build with the MVP's scope item by item.
 
@@ -99,7 +99,7 @@ Each epic is an issue, and its stories are its sub-issues on the board.
   photo-led refresh with one obvious way to ask about a watch.
 - **Catalog** ([#3]), Sprints 4–6: watches in a database, the first deploy and admin login, then
   adding watches with photos and the catalog listing (Sprint 6). The detail page was started
-  behind a flag in Sprint 6 and shipped after the semester, on 2026-11-30 (#27). Filters are below the semester's cut line. Stretch: shop by
+  behind a flag in Sprint 6 and shipped after the sprints, on 2026-11-30 (#27). Filters are below the semester's cut line. Stretch: shop by
   brand, and an archive of watches already sold.
 - **Inquiries** ([#4]), planned for Sprints 7–8 and not started: an inquiry or offer form for a
   specific watch, an email to the owner, and inquiries tracked in the admin area. Until then,
