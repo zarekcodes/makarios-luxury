@@ -1,0 +1,121 @@
+{#
+  The inquiry form for one watch (#31). Expects `watch` and `form` (an
+  InquiryForm: the values to show again, and `errors`, field -> message).
+
+  Its own file because two places render it: the watch's page, and the
+  inquiry route answering an htmx request that has errors, which swaps this
+  whole block (#inquiry) for a new copy with the messages in it.
+
+  Without JavaScript it's a normal POST, and the server answers with the page.
+  With htmx (hx-post), the answer replaces this block in place: the
+  confirmation, or the form again.
+
+  Every rule is checked on the server (app/services/inquiries.py). The
+  attributes here, required and type="email", only help a buyer as they type;
+  novalidate leaves the messages to the server, so they read the same with or
+  without JavaScript.
+
+  Each message sits under its field and is linked to it (aria-describedby),
+  so a screen reader reads it with the field. "Email or phone" is one rule
+  about two fields, so its message is linked to both.
+
+  The honeypot: a field a person never sees or reaches, off screen, out of the
+  tab order and hidden from screen readers. A bot that fills in every input
+  fills it in too, and the server quietly drops that inquiry.
+#}
+{% set errors = form.errors %}
+{% set input = "mt-2 block w-full rounded-sm border bg-royal-900 px-4 py-3 text-base text-white
+                placeholder:text-silver-400 focus:border-gold-400" %}
+{% macro border(field) -%}
+  {%- set errors = form.errors -%}
+  {{ "border-gold-300" if field in errors or (field in ("email", "phone") and "contact" in errors) else "border-white/20" }}
+{%- endmacro %}
+{% macro describe(field) -%}
+  {%- set errors = form.errors -%}
+  {%- set ids = [] -%}
+  {%- if field in errors %}{% set _ = ids.append("inquiry-" ~ field ~ "-error") %}{% endif -%}
+  {%- if field in ("email", "phone") and "contact" in errors %}{% set _ = ids.append("inquiry-contact-error") %}{% endif -%}
+  {%- if ids %} aria-invalid="true" aria-describedby="{{ ids | join(' ') }}"{% endif -%}
+{%- endmacro %}
+{% macro error(field) -%}
+  {%- if field in form.errors -%}
+    <p id="inquiry-{{ field }}-error" class="mt-2 text-sm text-gold-300">{{ form.errors[field] }}</p>
+  {%- endif -%}
+{%- endmacro %}
+<section id="inquiry" aria-labelledby="inquiry-title" class="mt-12 scroll-mt-6 border-t border-white/15 pt-8">
+  <h2 id="inquiry-title" class="font-display text-3xl text-white">Inquire about this watch</h2>
+  <p class="mt-2 text-sm text-silver-400">
+    About the {{ watch.name }}, ref. {{ watch.reference }}.
+  </p>
+
+  {% if "form" in errors %}
+    <p role="alert" class="mt-6 border border-gold-300/60 px-4 py-3 text-sm text-gold-300">{{ errors["form"] }}</p>
+  {% elif errors %}
+    <p role="alert" class="mt-6 text-sm text-gold-300">Please check the highlighted fields below.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('send_inquiry', slug=watch.slug) }}"
+        hx-post="{{ url_for('send_inquiry', slug=watch.slug) }}" hx-target="#inquiry" hx-swap="outerHTML"
+        novalidate class="mt-6 max-w-md space-y-5">
+    <div>
+      <label for="inquiry-name" class="text-sm font-medium text-royal-100">Your name</label>
+      <input id="inquiry-name" name="name" type="text" autocomplete="name" required maxlength="120"
+             value="{{ form.name }}" class="{{ input }} {{ border('name') }}"{{ describe("name") }}>
+      {{ error("name") }}
+    </div>
+
+    <fieldset>
+      <legend class="text-sm font-medium text-royal-100">How should we reach you?</legend>
+      <p class="mt-1 text-sm text-silver-400">An email, a phone number, or both.</p>
+      <div class="mt-3 space-y-4">
+        <div>
+          <label for="inquiry-email" class="text-sm text-royal-100">Email</label>
+          <input id="inquiry-email" name="email" type="email" autocomplete="email" maxlength="254"
+                 value="{{ form.email }}" class="{{ input }} {{ border('email') }}"{{ describe("email") }}>
+          {{ error("email") }}
+        </div>
+        <div>
+          <label for="inquiry-phone" class="text-sm text-royal-100">Phone</label>
+          <input id="inquiry-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"
+                 value="{{ form.phone }}" class="{{ input }} {{ border('phone') }}"{{ describe("phone") }}>
+          {{ error("phone") }}
+        </div>
+      </div>
+      {{ error("contact") }}
+    </fieldset>
+
+    <div>
+      <label for="inquiry-message" class="text-sm font-medium text-royal-100">
+        Message <span class="font-normal text-silver-400">(optional)</span>
+      </label>
+      <textarea id="inquiry-message" name="message" rows="4" maxlength="2000"
+                placeholder="A question, a time to call, anything we should know."
+                class="{{ input }} {{ border('message') }}"{{ describe("message") }}>{{ form.message }}</textarea>
+      {{ error("message") }}
+    </div>
+
+    <div>
+      <label for="inquiry-offer" class="text-sm font-medium text-royal-100">
+        Your offer <span class="font-normal text-silver-400">(optional, in US dollars)</span>
+      </label>
+      <input id="inquiry-offer" name="offer" type="text" inputmode="numeric" placeholder="8,500"
+             value="{{ form.offer }}" class="{{ input }} {{ border('offer') }}"{{ describe("offer") }}>
+      {{ error("offer") }}
+    </div>
+
+    <div class="absolute -left-[10000px]" aria-hidden="true">
+      <label for="inquiry-website">Leave this empty</label>
+      <input id="inquiry-website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
+    <button type="submit"
+            class="inline-flex w-full items-center justify-center bg-white px-7 py-3.5 text-sm font-medium
+                   tracking-wide text-royal-950 transition-colors hover:bg-royal-100 sm:w-auto">
+      Send inquiry
+    </button>
+    <p class="text-sm text-silver-400">
+      We use these details only to reply to you about this watch. We don&rsquo;t share them or add
+      you to a mailing list.
+    </p>
+  </form>
+</section>

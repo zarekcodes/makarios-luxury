@@ -72,6 +72,13 @@ class Settings(BaseSettings):
     # photos and all (see docs/DEPLOY.md).
     media_dir: Path = Path("media")
 
+    # Feature flag for the inquiry form on a watch's page (#31), built in small
+    # commits that merge into main before it's finished. Off by default, so the
+    # page keeps its email link until the form is ready; turn it on locally
+    # with MAKARIOS_INQUIRY_FORM_ENABLED=true. Remove the flag, and every check
+    # that reads it, in the commit that finishes the story.
+    inquiry_form_enabled: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

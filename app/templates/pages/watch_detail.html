@@ -11,7 +11,9 @@
   what to do next. It's the site's usual pair: email first, with the watch's
   name and reference already in the subject as on its card, and Instagram,
   which can't carry a subject, so the reference is printed beside it. The
-  inquiry form (#31) replaces the email link.
+  inquiry form (#31) replaces the email link: with MAKARIOS_INQUIRY_FORM_ENABLED
+  on, "Inquire about this watch" links down to the form (#inquiry, after the
+  details), and a sent inquiry's confirmation takes the form's place.
 
   A sold watch can't be bought, but its page stays up, because links to it
   have been shared. In place of the inquiry it offers to source another: an
@@ -164,7 +166,7 @@
 
       {% if not watch.is_sold %}
         <div class="mt-8 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-          <a href="mailto:{{ settings.contact_email }}?subject={{ watch.inquiry_subject | urlencode }}"
+          <a href="{% if inquiry_form_enabled %}#inquiry{% else %}mailto:{{ settings.contact_email }}?subject={{ watch.inquiry_subject | urlencode }}{% endif %}"
              class="inline-flex items-center justify-center bg-white px-7 py-3.5 text-sm
                     font-medium tracking-wide text-royal-950 transition-colors hover:bg-royal-100">
             Inquire about this watch
@@ -225,6 +227,14 @@
           <dd class="text-royal-100">{{ watch.status }}</dd>
         </div>
       </dl>
+
+      {% if inquiry_form_enabled and not watch.is_sold %}
+        {% if sent %}
+          {% include "partials/inquiry_sent.html" %}
+        {% else %}
+          {% include "partials/inquiry_form.html" %}
+        {% endif %}
+      {% endif %}
     </div>
   </article>
 {% endblock %}
