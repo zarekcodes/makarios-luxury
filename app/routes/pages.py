@@ -22,8 +22,8 @@ from app.services.inquiries import HONEYPOT, InquiryForm, InquiryLimit, save_inq
 router = APIRouter(include_in_schema=False)
 
 # Settings as a dependency rather than a call to get_settings() inside the
-# route, so a test can hand a route its own settings (a feature flag on or off)
-# through app.dependency_overrides, the way tests already swap the database.
+# route, so a test can hand a route its own settings through
+# app.dependency_overrides, the way tests already swap the database.
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 # One limit for the whole app, so every request counts against the same
@@ -66,7 +66,7 @@ def catalog(request: Request, session: SessionDep) -> HTMLResponse:
 
 @router.get("/watches/{slug}", response_class=HTMLResponse)
 def watch_detail(
-    request: Request, slug: str, session: SessionDep, settings: SettingsDep, inquiry: str = ""
+    request: Request, slug: str, session: SessionDep, inquiry: str = ""
 ) -> HTMLResponse:
     """The watch detail page (#27). An unknown slug is a 404; a sold watch's page stays up.
 
@@ -74,7 +74,7 @@ def watch_detail(
     JavaScript: the page shows the confirmation in the form's place.
     """
     watch = _watch_or_404(session, slug)
-    return _detail_page(request, watch, settings, sent=inquiry == "sent")
+    return _detail_page(request, watch, sent=inquiry == "sent")
 
 
 @router.post("/watches/{slug}/inquiry", response_class=HTMLResponse)
@@ -91,7 +91,7 @@ def send_inquiry(
     offer: FormText = "",
     website: FormText = "",
 ) -> Response:
-    """A buyer's inquiry from a watch's page (#31), behind MAKARIOS_INQUIRY_FORM_ENABLED.
+    """A buyer's inquiry from a watch's page (#31).
 
     The checks run in this order, and each answers differently:
 
@@ -109,8 +109,6 @@ def send_inquiry(
     form in place. htmx doesn't swap in a 4xx response by default, so an htmx
     request with errors gets them with a 200.
     """
-    if not settings.inquiry_form_enabled:
-        raise HTTPException(status_code=404)
     watch = _watch_or_404(session, slug)
     htmx = request.headers.get("HX-Request") == "true"
     form = InquiryForm.read(
@@ -125,17 +123,17 @@ def send_inquiry(
     )
 
     if watch.is_sold:
-        return _detail_page(request, watch, settings, status_code=409)
+        return _detail_page(request, watch, status_code=409)
     if form.is_spam:
         return _sent(request, watch, htmx)
     if not form.is_valid:
-        return _form_again(request, watch, settings, form, htmx, status_code=422)
+        return _form_again(request, watch, form, htmx, status_code=422)
     if not limit.allow(client_address(request, settings.proxy_hops)):
         form.errors["form"] = (
             "You've sent us several inquiries in the last hour. Please try again later, "
             "or message us on Instagram."
         )
-        return _form_again(request, watch, settings, form, htmx, status_code=429)
+        return _form_again(request, watch, form, htmx, status_code=429)
 
     save_inquiry(session, watch, form)
     return _sent(request, watch, htmx)
@@ -151,7 +149,6 @@ def _watch_or_404(session: SessionDep, slug: str) -> Watch:
 def _detail_page(
     request: Request,
     watch: Watch,
-    settings: Settings,
     form: InquiryForm | None = None,
     sent: bool = False,
     status_code: int = 200,
@@ -161,7 +158,6 @@ def _detail_page(
         "pages/watch_detail.html",
         {
             "watch": watch,
-            "inquiry_form_enabled": settings.inquiry_form_enabled,
             "form": form or InquiryForm(),
             "sent": sent,
         },
@@ -172,7 +168,6 @@ def _detail_page(
 def _form_again(
     request: Request,
     watch: Watch,
-    settings: Settings,
     form: InquiryForm,
     htmx: bool,
     status_code: int,
@@ -181,7 +176,7 @@ def _form_again(
         return templates.TemplateResponse(
             request, "partials/inquiry_form.html", {"watch": watch, "form": form}
         )
-    return _detail_page(request, watch, settings, form=form, status_code=status_code)
+    return _detail_page(request, watch, form=form, status_code=status_code)
 
 
 def _sent(request: Request, watch: Watch, htmx: bool) -> Response:

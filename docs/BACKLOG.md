@@ -85,7 +85,8 @@ backlog. The project's final increment is what Sprint 6 shipped.
 | 6 | 11 |
 
 Still open: the watch detail page (#27, started behind its flag and off in production; shipped
-after the semester, on 2026-11-30), the inquiry form (#31), the inquiry notification (#32) and inquiries in admin (#33), plus every story
+after the semester, on 2026-11-30), the inquiry form (#31) and inquiries in admin (#33) (both shipped after the semester, on
+2026-12-01), the inquiry notification (#32), plus every story
 below the cut line. `MVP.md` compares the build with the MVP's scope item by item.
 
 ## Epics

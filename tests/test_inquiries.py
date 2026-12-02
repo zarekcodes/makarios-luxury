@@ -1,8 +1,7 @@
 """The inquiry form (#31): its rules, its rate limit, and the route that ties them to a page.
 
-The route reads the flag and the rate limit through dependencies, so each test
-hands it settings with the flag set and a fresh limit, the same override that
-swaps in the test database.
+The route reads the rate limit through a dependency, so each test hands it a
+fresh one, the same override that swaps in the test database.
 """
 
 import threading
@@ -13,7 +12,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import Settings, get_settings
 from app.main import app
 from app.models import Inquiry, InquiryStatus, WatchStatus
 from app.routes.pages import get_inquiry_limit
@@ -27,22 +25,12 @@ URL = f"/watches/{SLUG}/inquiry"
 VALID = {"name": "Dana Reyes", "email": "dana@example.com", "phone": "", "message": "", "offer": ""}
 
 
-def set_inquiry_flag(monkeypatch: pytest.MonkeyPatch, *, enabled: bool) -> None:
-    flagged = Settings(_env_file=None, inquiry_form_enabled=enabled)
-    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: flagged)
-
-
 @pytest.fixture(autouse=True)
 def fresh_limit(monkeypatch: pytest.MonkeyPatch) -> InquiryLimit:
     """Each test starts with no inquiries counted, so tests can't use up each other's hour."""
     limit = InquiryLimit()
     monkeypatch.setitem(app.dependency_overrides, get_inquiry_limit, lambda: limit)
     return limit
-
-
-@pytest.fixture
-def flag_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    set_inquiry_flag(monkeypatch, enabled=True)
 
 
 @pytest.fixture
@@ -190,21 +178,8 @@ def test_the_limit_holds_when_inquiries_arrive_at_the_same_moment() -> None:
 # The page and the route
 
 
-def test_with_the_flag_off_the_page_keeps_its_email_link_and_the_route_does_not_exist(
-    session: Session,
-) -> None:
-    add_watch(session, SLUG)
-
-    html = client.get(f"/watches/{SLUG}").text
-
-    assert 'id="inquiry-name"' not in html
-    assert 'href="mailto:' in html
-    assert client.post(URL, data=VALID).status_code == 404
-    assert saved(session) == []
-
-
-@pytest.mark.usefixtures("flag_on", "watch")
-def test_with_the_flag_on_the_page_has_the_form_and_the_button_leads_to_it() -> None:
+@pytest.mark.usefixtures("watch")
+def test_the_page_has_the_form_and_the_button_leads_to_it() -> None:
     html = client.get(f"/watches/{SLUG}").text
 
     assert '<section id="inquiry"' in html
@@ -214,7 +189,7 @@ def test_with_the_flag_on_the_page_has_the_form_and_the_button_leads_to_it() -> 
     assert "We use these details only to reply to you about this watch." in html
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_a_valid_inquiry_is_saved_and_the_buyer_sent_back_to_a_confirmation(
     session: Session,
 ) -> None:
@@ -241,7 +216,7 @@ def test_a_valid_inquiry_is_saved_and_the_buyer_sent_back_to_a_confirmation(
     assert 'id="inquiry-name"' not in page
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_with_htmx_the_confirmation_replaces_the_form_in_place(session: Session) -> None:
     response = client.post(URL, data=VALID, headers={"HX-Request": "true"})
 
@@ -252,7 +227,7 @@ def test_with_htmx_the_confirmation_replaces_the_form_in_place(session: Session)
     assert len(saved(session)) == 1
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_mistakes_come_back_beside_their_fields_with_the_input_kept(session: Session) -> None:
     response = client.post(
         URL, data=VALID | {"email": "dana.example.com", "message": "Still available?"}
@@ -267,7 +242,7 @@ def test_mistakes_come_back_beside_their_fields_with_the_input_kept(session: Ses
     assert saved(session) == []
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_with_htmx_mistakes_come_back_as_the_form_alone_with_a_200(session: Session) -> None:
     """htmx doesn't swap a 4xx response in by default, so the errors come with a 200."""
     response = client.post(
@@ -281,7 +256,7 @@ def test_with_htmx_mistakes_come_back_as_the_form_alone_with_a_200(session: Sess
     assert saved(session) == []
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_what_a_buyer_types_is_shown_as_text_never_run(session: Session) -> None:
     response = client.post(
         URL, data=VALID | {"name": '<script>alert("x")</script>', "email": "bad"}
@@ -291,7 +266,7 @@ def test_what_a_buyer_types_is_shown_as_text_never_run(session: Session) -> None
     assert "&lt;script&gt;" in response.text
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_a_filled_in_honeypot_looks_sent_but_saves_nothing(session: Session) -> None:
     response = client.post(URL, data=VALID | {"website": "https://spam.example"})
 
@@ -299,7 +274,7 @@ def test_a_filled_in_honeypot_looks_sent_but_saves_nothing(session: Session) -> 
     assert saved(session) == []
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_past_the_hours_limit_inquiries_are_refused_and_the_input_kept(session: Session) -> None:
     for _ in range(MAX_INQUIRIES):
         assert client.post(URL, data=VALID).status_code == 303
@@ -312,7 +287,7 @@ def test_past_the_hours_limit_inquiries_are_refused_and_the_input_kept(session: 
     assert len(saved(session)) == MAX_INQUIRIES
 
 
-@pytest.mark.usefixtures("flag_on", "watch")
+@pytest.mark.usefixtures("watch")
 def test_mistakes_do_not_use_up_the_limit(session: Session) -> None:
     """A buyer fixing a typo shouldn't be locked out for it."""
     for _ in range(MAX_INQUIRIES + 2):
@@ -321,7 +296,6 @@ def test_mistakes_do_not_use_up_the_limit(session: Session) -> None:
     assert client.post(URL, data=VALID).status_code == 303
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_sold_watch_takes_no_inquiries(session: Session) -> None:
     add_watch(session, SLUG, status=WatchStatus.SOLD)
 
@@ -333,14 +307,12 @@ def test_a_sold_watch_takes_no_inquiries(session: Session) -> None:
     assert saved(session) == []
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_a_sold_watch_page_has_no_form(session: Session) -> None:
     add_watch(session, SLUG, status=WatchStatus.SOLD)
 
     assert 'id="inquiry-name"' not in client.get(f"/watches/{SLUG}").text
 
 
-@pytest.mark.usefixtures("flag_on")
 def test_an_inquiry_about_an_unknown_watch_is_a_404(session: Session) -> None:
     assert client.post("/watches/no-such-watch/inquiry", data=VALID).status_code == 404
     assert saved(session) == []

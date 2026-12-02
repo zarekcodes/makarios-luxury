@@ -15,8 +15,8 @@ the watch detail page and the inquiry stories, didn't happen in the semester.
 
 | Built and live | Not built |
 | --- | --- |
-| Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form and the owner's email notification (#31, #32) |
-| Catalog of every watch in stock at `/watches` | Inquiries in the admin (#33) |
+| Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form (#31), and inquiries in the admin (#33): shipped after the semester, see below |
+| Catalog of every watch in stock at `/watches` | The owner's email notification of an inquiry (#32) |
 | Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page (#27): shipped after the semester, see below |
 | Admin at `/admin`: per-owner accounts, adding and editing watches, status, photo upload with an image pipeline | Catalog filters (#26), removing watches (#69), two-factor login (#65) |
 | Postgres on Railway, migrations on every deploy, CI on every push | |
@@ -27,7 +27,12 @@ Practices, SEO).
 **Since the semester (2026-11-30):** the watch detail page shipped (#27). Every card links to
 `/watches/<slug>`, which has a photo gallery and a full-screen photo viewer (#86), every detail,
 and an inquiry by email or Instagram; a sold watch's page stays up and offers to source another.
-Its mobile PageSpeed score is still to measure. The full story is in [the backlog](docs/BACKLOG.md#semester-end) and the
+Its mobile PageSpeed score is still to measure.
+
+**Since the semester (2026-12-01):** the inquiry form shipped (#31), with inquiries in the admin
+(#33). A watch's page has a form for a name, an email or a phone, a message and an offer; the
+owners see each inquiry at `/admin` under Inquiries, newest first, and mark it Contacted or
+Closed with private notes. The owners aren't emailed about a new one yet (#32). The full story is in [the backlog](docs/BACKLOG.md#semester-end) and the
 [sprint notes](docs/sprints/).
 
 **Stack:** FastAPI · Jinja2 · htmx · Tailwind CSS · SQLAlchemy + Alembic · pytest · GitHub Actions

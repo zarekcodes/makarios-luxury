@@ -8,12 +8,10 @@
   offer to source another.
 
   The inquiry call to action sits under the price, where a buyer looks for
-  what to do next. It's the site's usual pair: email first, with the watch's
-  name and reference already in the subject as on its card, and Instagram,
-  which can't carry a subject, so the reference is printed beside it. The
-  inquiry form (#31) replaces the email link: with MAKARIOS_INQUIRY_FORM_ENABLED
-  on, "Inquire about this watch" links down to the form (#inquiry, after the
-  details), and a sent inquiry's confirmation takes the form's place.
+  what to do next. "Inquire about this watch" links down to the inquiry form
+  (#31, #inquiry, after the details), whose confirmation takes the form's
+  place once it's sent. Beside it is Instagram: a message there can't carry
+  a subject, so the reference is printed next to it.
 
   A sold watch can't be bought, but its page stays up, because links to it
   have been shared. In place of the inquiry it offers to source another: an
@@ -166,7 +164,7 @@
 
       {% if not watch.is_sold %}
         <div class="mt-8 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-          <a href="{% if inquiry_form_enabled %}#inquiry{% else %}mailto:{{ settings.contact_email }}?subject={{ watch.inquiry_subject | urlencode }}{% endif %}"
+          <a href="#inquiry"
              class="inline-flex items-center justify-center bg-white px-7 py-3.5 text-sm
                     font-medium tracking-wide text-royal-950 transition-colors hover:bg-royal-100">
             Inquire about this watch
@@ -228,7 +226,7 @@
         </div>
       </dl>
 
-      {% if inquiry_form_enabled and not watch.is_sold %}
+      {% if not watch.is_sold %}
         {% if sent %}
           {% include "partials/inquiry_sent.html" %}
         {% else %}
