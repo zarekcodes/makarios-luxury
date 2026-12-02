@@ -303,13 +303,15 @@ def watch_inquiries(html: str) -> list[str]:
 
 @pytest.mark.parametrize("status", [WatchStatus.AVAILABLE, WatchStatus.ON_HOLD])
 def test_a_watch_for_sale_can_be_inquired_about(session: Session, status: WatchStatus) -> None:
-    """Email with the watch named in the subject, as on its card, or Instagram."""
+    """The button leads to the page's inquiry form (#31), or Instagram; the form replaces email."""
     add_watch(session, "halden-tidewater-gmt", status=status)
 
     html = client.get("/watches/halden-tidewater-gmt").text
 
     assert "Inquire about this watch" in html
-    assert watch_inquiries(html) == ["Inquiry: Halden Tidewater GMT, ref. HL-4021"]
+    assert 'href="#inquiry"' in html
+    assert 'id="inquiry-name"' in html
+    assert watch_inquiries(html) == []
     assert f'href="{get_settings().instagram_dm_url}"' in html
 
 
