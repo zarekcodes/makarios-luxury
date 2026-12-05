@@ -62,6 +62,13 @@ There is no Node.js and no `package.json` in this project.
 API docs are auto-generated at http://127.0.0.1:8000/docs (development only; production hides
 them).
 
+To see the routes answer, import
+[`docs/postman/makarios-api-demo.postman_collection.json`](docs/postman/makarios-api-demo.postman_collection.json)
+into Postman and run it against the local server. Its ten requests cover every response the
+inquiry route can give (303, 409, 422, 429, the htmx fragment, the honeypot) plus the health check,
+a watch page and a 404, each with a test for its status code. The collection's description lists
+the setup.
+
 ## Common commands
 
 ```bash
