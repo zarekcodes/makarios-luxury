@@ -85,6 +85,9 @@ def test_neither_an_email_nor_a_phone_is_refused() -> None:
         ("offer", "-500"),
         ("offer", "8500.50"),
         ("offer", "10000001"),
+        # Characters str.isdigit() counts as digits but int() can't read.
+        ("offer", "²"),
+        ("offer", "①"),
     ],
 )
 def test_each_rule_names_the_field_it_is_about(field: str, value: str) -> None:
