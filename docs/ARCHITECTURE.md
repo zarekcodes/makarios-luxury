@@ -59,7 +59,7 @@ app/
   services/      # Business logic, kept out of routes so it's testable
   routes/
     pages.py     # HTML routes (full pages and HTMX partials)
-    api.py       # JSON routes under /api
+    api.py       # JSON routes under /api, and /api/metrics (Prometheus, token-gated)
   templates/
     base.html    # Shared layout
     pages/       # Full-page templates
