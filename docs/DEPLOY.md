@@ -39,6 +39,7 @@ Set on the app service under **Variables**. None of them live in the repository.
 | `MAKARIOS_PROXY_HOPS` | `2` on Railway (see [Checking the throttle's address](#checking-the-throttles-address)) | Which entry of `X-Forwarded-For` is the visitor's address, for the login throttle. |
 | `MAKARIOS_MEDIA_DIR` | `/data/media` (see [Photo storage](#photo-storage)) | Where owners' uploaded photos are saved and served from. Must be on the volume. |
 | `RAILWAY_RUN_UID` | `0` (see [Photo storage](#photo-storage)) | Lets the app write to the volume, which Railway mounts owned by root. |
+| `MAKARIOS_METRICS_TOKEN` | optional: a generated key, like the secret key | Turns on `/api/metrics` (inquiry counts and save times) for whoever sends `Authorization: Bearer <token>`. Leave it unset and the endpoint is a 404. |
 
 Generate the secret key by running this **in a terminal**, then paste the 43 characters it
 prints, not the command itself:

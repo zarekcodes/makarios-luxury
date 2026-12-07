@@ -6,14 +6,22 @@ request into a call and a call's result into a page.
 Every check happens on the server. The form's HTML attributes (required,
 type="email") help a buyer as they type, but a request can skip the form
 entirely, so nothing here trusts them.
+
+Every inquiry that reaches the route ends in one Outcome. Each one is counted
+in makarios_inquiries_total, served at /api/metrics, and logged on
+`makarios.inquiries`. The lines name the watch and what went wrong, never what
+the buyer typed: their name, email, phone and offer stay in the database.
 """
 
+import logging
 import re
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 
+from prometheus_client import Counter, Histogram
 from sqlalchemy.orm import Session
 
 from app.models import Inquiry, Watch
@@ -119,10 +127,86 @@ class InquiryForm:
                 errors["offer"] = "Please enter your offer in whole dollars, like 8,500."
 
 
+inquiry_log = logging.getLogger("makarios.inquiries")
+
+
+class Outcome(StrEnum):
+    """What became of one inquiry. Only SAVED reaches the owners."""
+
+    SAVED = "saved"
+    FAILED = "failed"  # valid, but the database write raised: the buyer saw an error
+    INVALID = "invalid"
+    RATE_LIMITED = "rate_limited"
+    SPAM = "spam"
+    SOLD = "sold"
+
+
+INQUIRIES = Counter(
+    "makarios_inquiries_total",
+    "Inquiries sent from a watch's page, by what became of them.",
+    ["outcome"],
+)
+# Every outcome starts at 0 rather than appearing at its first inquiry, so a
+# dashboard can tell "none failed" from "not reported".
+for _outcome in Outcome:
+    INQUIRIES.labels(_outcome)
+
+# A save is one INSERT and a commit: a few milliseconds when healthy. The
+# buckets run well past that, so a database that has slowed down shows where.
+INQUIRY_SAVE_SECONDS = Histogram(
+    "makarios_inquiry_save_seconds",
+    "Time to write one inquiry to the database, successful or not.",
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
+)
+
+
+def record_not_saved(outcome: Outcome, watch: Watch, **details: object) -> None:
+    """Count and log an inquiry that was turned away before reaching the database.
+
+    Rate limiting is a WARNING, since a run of them is a script rather than
+    a buyer. The rest are INFO: a typo or a sold watch is the form working.
+    """
+    INQUIRIES.labels(outcome).inc()
+    level = logging.WARNING if outcome is Outcome.RATE_LIMITED else logging.INFO
+    extra = "".join(f" {key}={value}" for key, value in details.items())
+    inquiry_log.log(level, "inquiry not saved outcome=%s watch=%s%s", outcome, watch.slug, extra)
+
+
 def save_inquiry(session: Session, watch: Watch, form: InquiryForm) -> Inquiry:
-    """Store a valid inquiry. Saved before anything else happens, so none is lost."""
+    """Store a valid inquiry. Saved before anything else happens, so none is lost.
+
+    A save that fails is logged at ERROR with its traceback, then raised, so
+    the buyer gets the error page rather than a confirmation of nothing.
+    """
     if not form.is_valid:
         raise ValueError("save_inquiry needs a form that passed its checks")
+    start = time.perf_counter()
+    try:
+        inquiry = _write(session, watch, form)
+    except Exception:
+        seconds = time.perf_counter() - start
+        INQUIRY_SAVE_SECONDS.observe(seconds)
+        INQUIRIES.labels(Outcome.FAILED).inc()
+        inquiry_log.exception(
+            "inquiry save failed outcome=failed watch=%s save_ms=%.1f", watch.slug, seconds * 1000
+        )
+        raise
+    seconds = time.perf_counter() - start
+    INQUIRY_SAVE_SECONDS.observe(seconds)
+    INQUIRIES.labels(Outcome.SAVED).inc()
+    contact = "both" if form.email and form.phone else "email" if form.email else "phone"
+    inquiry_log.info(
+        "inquiry saved outcome=saved id=%d watch=%s contact=%s offer=%s save_ms=%.1f",
+        inquiry.id,
+        watch.slug,
+        contact,
+        "yes" if form.offer else "no",
+        seconds * 1000,
+    )
+    return inquiry
+
+
+def _write(session: Session, watch: Watch, form: InquiryForm) -> Inquiry:
     inquiry = Inquiry(
         watch=watch,
         watch_label=f"{watch.name}, ref. {watch.reference}",

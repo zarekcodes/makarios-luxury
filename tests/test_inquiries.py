@@ -1,21 +1,28 @@
-"""The inquiry form (#31): its rules, its rate limit, and the route that ties them to a page.
+"""The inquiry form (#31): its rules, its rate limit, the route that ties them to a page,
+and the count and log line each inquiry leaves behind.
 
 The route reads the rate limit through a dependency, so each test hands it a
 fresh one, the same override that swaps in the test database.
+
+The counters are the process's own and keep counting across tests, so the
+telemetry tests compare a count before and after, never against a fixed number.
 """
 
+import logging
 import threading
 import time
 
 import pytest
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models import Inquiry, InquiryStatus, WatchStatus
 from app.routes.pages import get_inquiry_limit
-from app.services.inquiries import MAX_INQUIRIES, InquiryForm, InquiryLimit
+from app.services.inquiries import MAX_INQUIRIES, InquiryForm, InquiryLimit, Outcome
 from tests.test_watch_detail_page import add_watch
 
 client = TestClient(app, follow_redirects=False)
@@ -316,3 +323,128 @@ def test_a_sold_watch_page_has_no_form(session: Session) -> None:
 def test_an_inquiry_about_an_unknown_watch_is_a_404(session: Session) -> None:
     assert client.post("/watches/no-such-watch/inquiry", data=VALID).status_code == 404
     assert saved(session) == []
+
+
+# What each inquiry leaves behind: a count and a log line
+
+
+def count(outcome: str) -> float:
+    return REGISTRY.get_sample_value("makarios_inquiries_total", {"outcome": outcome}) or 0.0
+
+
+def save_timings() -> float:
+    return REGISTRY.get_sample_value("makarios_inquiry_save_seconds_count") or 0.0
+
+
+def inquiry_lines(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.name == "makarios.inquiries"]
+
+
+@pytest.mark.usefixtures("watch")
+def test_a_saved_inquiry_is_counted_timed_and_logged_without_the_buyers_details(
+    session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="makarios.inquiries")
+    before, timed = count("saved"), save_timings()
+
+    client.post(URL, data=VALID | {"phone": "214-555-0100", "offer": "8,000"})
+
+    assert count("saved") == before + 1
+    assert save_timings() == timed + 1
+    [record] = inquiry_lines(caplog)
+    [inquiry] = saved(session)
+    assert record.levelno == logging.INFO
+    line = record.getMessage()
+    assert line.startswith(f"inquiry saved outcome=saved id={inquiry.id} watch={SLUG} ")
+    assert "contact=both offer=yes save_ms=" in line
+    for private in ("Dana", "dana@example.com", "555", "8000", "8,000"):
+        assert private not in line
+
+
+@pytest.mark.usefixtures("watch")
+@pytest.mark.parametrize(
+    ("changes", "outcome", "detail"),
+    [
+        ({"website": "https://spam.example"}, "spam", ""),
+        ({"name": "", "email": "typo"}, "invalid", " fields=email,name"),
+    ],
+)
+def test_an_inquiry_turned_away_is_counted_and_logged(
+    caplog: pytest.LogCaptureFixture, changes: dict[str, str], outcome: str, detail: str
+) -> None:
+    caplog.set_level(logging.INFO, logger="makarios.inquiries")
+    before = count(outcome)
+
+    client.post(URL, data=VALID | changes)
+
+    assert count(outcome) == before + 1
+    [record] = inquiry_lines(caplog)
+    assert record.levelno == logging.INFO
+    assert record.getMessage() == f"inquiry not saved outcome={outcome} watch={SLUG}{detail}"
+
+
+def test_an_inquiry_about_a_sold_watch_is_counted_and_logged(
+    session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    add_watch(session, SLUG, status=WatchStatus.SOLD)
+    caplog.set_level(logging.INFO, logger="makarios.inquiries")
+    before = count("sold")
+
+    client.post(URL, data=VALID)
+
+    assert count("sold") == before + 1
+    [record] = inquiry_lines(caplog)
+    assert record.getMessage() == f"inquiry not saved outcome=sold watch={SLUG}"
+
+
+@pytest.mark.usefixtures("watch")
+def test_a_rate_limited_inquiry_is_a_warning_naming_the_address(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for _ in range(MAX_INQUIRIES):
+        client.post(URL, data=VALID)
+    caplog.set_level(logging.INFO, logger="makarios.inquiries")
+    caplog.clear()
+    before = count("rate_limited")
+
+    client.post(URL, data=VALID)
+
+    assert count("rate_limited") == before + 1
+    [record] = inquiry_lines(caplog)
+    assert record.levelno == logging.WARNING
+    assert record.getMessage().startswith(
+        f"inquiry not saved outcome=rate_limited watch={SLUG} address="
+    )
+
+
+@pytest.mark.usefixtures("watch")
+def test_a_save_that_fails_is_counted_timed_and_logged_with_its_traceback(
+    session: Session, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The one outcome where a buyer's inquiry is lost, so it's an ERROR, and still raised."""
+
+    def database_down() -> None:
+        raise OperationalError("INSERT INTO inquiries", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(session, "commit", database_down)
+    caplog.set_level(logging.INFO, logger="makarios.inquiries")
+    failed, saves, timed = count("failed"), count("saved"), save_timings()
+
+    with pytest.raises(OperationalError):
+        client.post(URL, data=VALID)
+
+    assert count("failed") == failed + 1
+    assert count("saved") == saves
+    assert save_timings() == timed + 1
+    [record] = inquiry_lines(caplog)
+    assert record.levelno == logging.ERROR
+    assert record.getMessage().startswith(f"inquiry save failed outcome=failed watch={SLUG} ")
+    assert record.exc_info is not None
+
+
+def test_every_outcome_is_reported_from_the_start() -> None:
+    """So a dashboard reads 0 failures, rather than no data, until the first one."""
+    for outcome in Outcome:
+        assert (
+            REGISTRY.get_sample_value("makarios_inquiries_total", {"outcome": outcome}) is not None
+        )

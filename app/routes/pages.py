@@ -17,7 +17,14 @@ from app.models import Watch
 from app.paths import templates
 from app.services.catalog import get_catalog_watches, get_watch_by_slug
 from app.services.featured import get_featured_watches
-from app.services.inquiries import HONEYPOT, InquiryForm, InquiryLimit, save_inquiry
+from app.services.inquiries import (
+    HONEYPOT,
+    InquiryForm,
+    InquiryLimit,
+    Outcome,
+    record_not_saved,
+    save_inquiry,
+)
 
 router = APIRouter(include_in_schema=False)
 
@@ -104,6 +111,8 @@ def send_inquiry(
        buyer fixing a typo doesn't use up their allowance.
     5. Saved, then confirmed.
 
+    Each step counts and logs its outcome (see Outcome in services/inquiries.py).
+
     Without JavaScript, a sent inquiry redirects back to the page (303, so a
     refresh doesn't send it twice). With htmx, the confirmation replaces the
     form in place. htmx doesn't swap in a 4xx response by default, so an htmx
@@ -123,12 +132,17 @@ def send_inquiry(
     )
 
     if watch.is_sold:
+        record_not_saved(Outcome.SOLD, watch)
         return _detail_page(request, watch, status_code=409)
     if form.is_spam:
+        record_not_saved(Outcome.SPAM, watch)
         return _sent(request, watch, htmx)
     if not form.is_valid:
+        record_not_saved(Outcome.INVALID, watch, fields=",".join(sorted(form.errors)))
         return _form_again(request, watch, form, htmx, status_code=422)
-    if not limit.allow(client_address(request, settings.proxy_hops)):
+    address = client_address(request, settings.proxy_hops)
+    if not limit.allow(address):
+        record_not_saved(Outcome.RATE_LIMITED, watch, address=address)
         form.errors["form"] = (
             "You've sent us several inquiries in the last hour. Please try again later, "
             "or message us on Instagram."

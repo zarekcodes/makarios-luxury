@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     # photos and all (see docs/DEPLOY.md).
     media_dir: Path = Path("media")
 
+    # The bearer token a metrics collector sends to read /api/metrics. Empty,
+    # the default, turns the endpoint off: its counts (how many inquiries
+    # arrive, how many fail) are the business's own, not the public's.
+    metrics_token: str = ""
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
