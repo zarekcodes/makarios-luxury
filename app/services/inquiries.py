@@ -115,7 +115,9 @@ class InquiryForm:
 
         if self.offer and "offer" not in errors:
             digits = self.offer.replace("$", "").replace(",", "").strip()
-            if not digits.isdigit() or not 0 < int(digits) <= OFFER_MAX:
+            # isdecimal, not isdigit: isdigit also accepts "²" and "①", which
+            # int() can't read, so an offer of "²" would crash the page.
+            if not digits.isdecimal() or not 0 < int(digits) <= OFFER_MAX:
                 errors["offer"] = "Please enter your offer in whole dollars, like 8,500."
 
 
