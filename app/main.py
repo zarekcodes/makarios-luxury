@@ -22,8 +22,8 @@ logging.getLogger("makarios").setLevel(logging.INFO)
 def create_app(session_maker: Callable[[], Session] = SessionLocal) -> FastAPI:
     """Build the app. Tests pass a session_maker bound to their own database."""
     settings = get_settings()
-    # The interactive API docs describe only /api/health, and in production
-    # they'd be one more public page with nothing for a buyer on it.
+    # The interactive API docs are for development: in production they'd be
+    # one more public page with nothing for a buyer on it.
     docs = not settings.is_production
     app = FastAPI(
         title=settings.app_name,

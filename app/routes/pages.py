@@ -19,7 +19,12 @@ from app.services.catalog import get_catalog_watches, get_watch_by_slug
 from app.services.featured import get_featured_watches
 from app.services.inquiries import HONEYPOT, InquiryForm, InquiryLimit, save_inquiry
 
-router = APIRouter(include_in_schema=False)
+# In the OpenAPI spec at /docs (development only), so the contract each route
+# keeps (its status codes and what each one means) is written down where a
+# reader of the API looks first, not only in docstrings and tests.
+router = APIRouter(tags=["pages"])
+
+HTML = {"text/html": {}}
 
 # Settings as a dependency rather than a call to get_settings() inside the
 # route, so a test can hand a route its own settings through
@@ -64,7 +69,11 @@ def catalog(request: Request, session: SessionDep) -> HTMLResponse:
     )
 
 
-@router.get("/watches/{slug}", response_class=HTMLResponse)
+@router.get(
+    "/watches/{slug}",
+    response_class=HTMLResponse,
+    responses={404: {"description": "No watch has this slug.", "content": HTML}},
+)
 def watch_detail(
     request: Request, slug: str, session: SessionDep, inquiry: str = ""
 ) -> HTMLResponse:
@@ -77,7 +86,18 @@ def watch_detail(
     return _detail_page(request, watch, sent=inquiry == "sent")
 
 
-@router.post("/watches/{slug}/inquiry", response_class=HTMLResponse)
+@router.post(
+    "/watches/{slug}/inquiry",
+    response_class=HTMLResponse,
+    responses={
+        200: {"description": "htmx only: the confirmation, or the form with its errors."},
+        303: {"description": "Sent, without htmx: back to the watch's page, confirmed."},
+        404: {"description": "No watch has this slug.", "content": HTML},
+        409: {"description": "The watch is sold: no form, sourcing instead.", "content": HTML},
+        422: {"description": "Something typed is wrong: the form again, kept.", "content": HTML},
+        429: {"description": "Over 5 inquiries this hour from this address.", "content": HTML},
+    },
+)
 def send_inquiry(
     request: Request,
     slug: str,
