@@ -27,6 +27,10 @@ media/
 .coverage
 htmlcov/
 
+# Scratch test runs kept outside the suite (pytest only collects tests/), such
+# as AI-generated tests and their saved output for a course assignment.
+ai_tests/
+
 # Editors / OS
 .vscode/
 .idea/
