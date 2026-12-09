@@ -127,3 +127,5 @@ uv run python scripts/generate_placeholder_images.py  # the development stand-in
 - [Roadmap and epics](docs/BACKLOG.md): the sprint-by-sprint plan; the backlog itself is the
   [project board](https://github.com/users/zarekcodes/projects/2)
 - [Sprint notes](docs/sprints/): per-sprint goals, reviews, and retrospectives
+- [API design reflection](API_DESIGN_REFLECTION.md): the API's design decisions and tradeoffs
+  (SDEV 3310 final)
