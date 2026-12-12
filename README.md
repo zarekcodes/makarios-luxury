@@ -1,5 +1,7 @@
 # Makarios Luxury
 
+[![CI](https://github.com/zarekcodes/makarios-luxury/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zarekcodes/makarios-luxury/actions/workflows/ci.yml)
+
 Website for Makarios Luxury, a reseller of authenticated pre-owned luxury watches. Buyers browse
 inventory and send inquiries; the owner manages listings from an admin area.
 
