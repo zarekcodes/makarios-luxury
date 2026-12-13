@@ -5,36 +5,30 @@
 Website for Makarios Luxury, a reseller of authenticated pre-owned luxury watches. Buyers browse
 inventory and send inquiries; the owner manages listings from an admin area.
 
-Built as a semester project for Development Processes & Methodologies using Agile (Scrum-style,
-1–2 week sprints).
+Built as a fall 2026 semester project and used as the final project in three courses:
+Development Processes & Methodologies (SDEV 3330, Agile with 1–2 week sprints), API design
+(SDEV 3310), and software testing and automation (SDEV 3320).
 
 **Live:** https://makarios-luxury-production.up.railway.app
 
-## Project status (end of the sprints, 2026-11-19)
+## Project status (2026-12-13)
 
-Six sprints ran, from 2026-09-14 to 2026-11-18. The roadmap had planned eight, so the last two,
-the watch detail page and the inquiry stories, didn't happen in the sprints.
+Six sprints ran, from 2026-09-14 to 2026-11-18. The roadmap had planned eight; the two stories left
+over, the watch detail page and the inquiry form, shipped after the sprints ended.
 
 | Built and live | Not built |
 | --- | --- |
-| Landing page with featured watches, a real hero photo, the trust section and contact links | Inquiry form (#31), and inquiries in the admin (#33): shipped after the sprints, see below |
-| Catalog of every watch in stock at `/watches` | The owner's email notification of an inquiry (#32) |
-| Inquiry by email: each card's Inquire link opens a message with the watch's name and reference | Watch detail page (#27): shipped after the sprints, see below |
-| Admin at `/admin`: per-owner accounts, adding and editing watches, status, photo upload with an image pipeline | Catalog filters (#26), removing watches (#69), two-factor login (#65) |
-| Postgres on Railway, migrations on every deploy, CI on every push | |
+| Landing page with featured watches, a real hero photo, the trust section and contact links | The owners' email notification of a new inquiry (#32) |
+| Catalog of every watch in stock at `/watches` | Catalog filters on the page (#26); the price filter logic is built and tested in `app/services/catalog.py` |
+| Watch detail page at `/watches/<slug>` (#27), with a photo gallery and a full-screen viewer (#86); a sold watch's page stays up and offers to source another | Removing watches (#69) |
+| Inquiry form on each watch's page (#31): name, email or phone, message and an optional offer, with a rate limit and a spam trap | Two-factor admin login (#65) |
+| Admin at `/admin`: per-owner accounts, adding and editing watches, status, photo upload with an image pipeline, and an inquiries inbox (#33) | |
+| Inquiry logging and metrics (see [Telemetry](#telemetry)) | |
+| Postgres on Railway, migrations on every deploy, CI on every push, deploys only after CI passes | |
 
-Both public pages score 100 on mobile PageSpeed Insights (Performance, Accessibility, Best
-Practices, SEO).
-
-**Since the sprints (2026-11-30):** the watch detail page shipped (#27). Every card links to
-`/watches/<slug>`, which has a photo gallery and a full-screen photo viewer (#86), every detail,
-and an inquiry by email or Instagram; a sold watch's page stays up and offers to source another.
-Its mobile PageSpeed score is still to measure.
-
-**Since the sprints (2026-12-01):** the inquiry form shipped (#31), with inquiries in the admin
-(#33). A watch's page has a form for a name, an email or a phone, a message and an offer; the
-owners see each inquiry at `/admin` under Inquiries, newest first, and mark it Contacted or
-Closed with private notes. The owners aren't emailed about a new one yet (#32). The full story is in [the backlog](docs/BACKLOG.md#end-of-the-sprints) and the
+The landing page and the catalog score 100 on mobile PageSpeed Insights (Performance,
+Accessibility, Best Practices, SEO); the watch detail page hasn't been measured yet. The full
+story is in [the backlog](docs/BACKLOG.md#end-of-the-sprints) and the
 [sprint notes](docs/sprints/).
 
 **Stack:** FastAPI · Jinja2 · htmx · Tailwind CSS · SQLAlchemy + Alembic · pytest · GitHub Actions
@@ -71,10 +65,72 @@ inquiry route can give (303, 409, 422, 429, the htmx fragment, the honeypot) plu
 a watch page and a 404, each with a test for its status code. The collection's description lists
 the setup.
 
+## Testing
+
+```bash
+uv run pytest                          # the whole suite (358 tests, about 45 s, on SQLite)
+uv run pytest tests/test_inquiries.py  # one file
+uv run pytest -k limit                 # only tests whose names contain a word
+```
+
+To run the same suite against Postgres, the database production uses, start a throwaway one in
+Docker (the suite drops every table in it):
+
+```bash
+docker run -d --rm --name makarios-pg -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:18
+MAKARIOS_TEST_DATABASE_URL=postgresql+psycopg://postgres:test@localhost:5433/postgres uv run pytest
+docker stop makarios-pg
+```
+
+Each test gets a fresh in-memory database, so the tests need no setup and leave nothing behind.
+
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main`
+and on every pull request, in three jobs:
+
+| Job | What it does |
+| --- | --- |
+| `test (Python 3.12)`, `test (Python 3.14)` | Lint, format check and the whole suite, on the oldest supported Python and on the one production runs |
+| `test-postgres` | The whole suite against Postgres 18, the production database |
+| `css` | Rebuilds the stylesheet and fails if the committed one is out of date |
+
+All of them must pass before a pull request can merge into `main`, and Railway deploys `main` only
+after they pass ([docs/DEPLOY.md](docs/DEPLOY.md)).
+
+Where to look in the suite:
+
+- `tests/test_catalog.py`: the price filter, with cases chosen by equivalence partitioning and
+  boundary value analysis; each test's docstring names its technique.
+- `tests/test_inquiries.py`: the inquiry form's rules, its rate limit (with a fake clock), the
+  route, and its logging and metrics.
+- `tests/test_home_page_nfr.py`: a functional test of the home page, and a performance test
+  (95th-percentile response time under 100 ms across 50 requests).
+- `tests/test_slugs.py`: written test-first; the `(red)` and `(green)` commits show each step.
+- `tests/test_migrations.py`: a model change without its migration fails here.
+
+## Telemetry
+
+Every inquiry ends in one outcome (`saved`, `invalid`, `spam`, `sold`, `rate_limited` or
+`failed`), and each writes one line to the `makarios.inquiries` log. No line carries a buyer's
+name, email, phone or offer.
+
+Two metrics, in Prometheus format at `/api/metrics`:
+
+- `makarios_inquiries_total{outcome}`: a counter of inquiries by outcome.
+- `makarios_inquiry_save_seconds`: a histogram of how long saving an inquiry takes.
+
+The endpoint is a 404 unless `MAKARIOS_METRICS_TOKEN` is set. With it set, send the token as a
+bearer token:
+
+```bash
+curl -H "Authorization: Bearer $MAKARIOS_METRICS_TOKEN" http://127.0.0.1:8000/api/metrics
+```
+
+Counts start from zero when the app restarts, including on every deploy.
+
 ## Common commands
 
 ```bash
-uv run pytest                    # run tests (on SQLite; see docs/DEPLOY.md for Postgres)
+uv run pytest                    # run tests (see Testing above)
 uv run ruff check .              # lint
 uv run ruff format .             # auto-format
 ./scripts/tailwind.sh            # rebuild the CSS (commit the result)
