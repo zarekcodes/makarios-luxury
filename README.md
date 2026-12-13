@@ -68,7 +68,7 @@ the setup.
 ## Testing
 
 ```bash
-uv run pytest                          # the whole suite (358 tests, about 45 s, on SQLite)
+uv run pytest                          # the whole suite, on SQLite (under a minute)
 uv run pytest tests/test_inquiries.py  # one file
 uv run pytest -k limit                 # only tests whose names contain a word
 ```
