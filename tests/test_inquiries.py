@@ -22,7 +22,17 @@ from sqlalchemy.orm import Session
 from app.main import app
 from app.models import Inquiry, InquiryStatus, WatchStatus
 from app.routes.pages import get_inquiry_limit
-from app.services.inquiries import MAX_INQUIRIES, InquiryForm, InquiryLimit, Outcome
+from app.services.inquiries import (
+    EMAIL_MAX,
+    MAX_INQUIRIES,
+    MESSAGE_MAX,
+    NAME_MAX,
+    OFFER_MAX,
+    PHONE_MAX,
+    InquiryForm,
+    InquiryLimit,
+    Outcome,
+)
 from tests.test_watch_detail_page import add_watch
 
 client = TestClient(app, follow_redirects=False)
@@ -79,19 +89,14 @@ def test_neither_an_email_nor_a_phone_is_refused() -> None:
     ("field", "value"),
     [
         ("name", ""),
-        ("name", "x" * 121),
         ("email", "dana.example.com"),
         ("email", "dana@example"),
         ("email", "dana @example.com"),
         ("phone", "call me"),
         ("phone", "555-01"),
-        ("phone", "1" * 16),
-        ("message", "x" * 2001),
         ("offer", "abc"),
-        ("offer", "0"),
         ("offer", "-500"),
         ("offer", "8500.50"),
-        ("offer", "10000001"),
         # Characters str.isdigit() counts as digits but int() can't read.
         ("offer", "²"),
         ("offer", "①"),
@@ -102,6 +107,48 @@ def test_each_rule_names_the_field_it_is_about(field: str, value: str) -> None:
 
     assert field in checked.errors
     assert not checked.is_valid
+
+
+# Boundary value analysis: each limit is tested on both sides. The value right
+# at the limit is accepted (below), and the first value past it is refused
+# (beside it, in its own test), so an off-by-one in either direction fails one
+# of the pair.
+EMAIL_DOMAIN = "@example.com"
+
+
+@pytest.mark.parametrize(
+    ("field", "at_limit", "past_limit"),
+    [
+        pytest.param("name", "x" * NAME_MAX, "x" * (NAME_MAX + 1), id="name-length"),
+        pytest.param(
+            "email",
+            "d" * (EMAIL_MAX - len(EMAIL_DOMAIN)) + EMAIL_DOMAIN,
+            "d" * (EMAIL_MAX + 1 - len(EMAIL_DOMAIN)) + EMAIL_DOMAIN,
+            id="email-length",
+        ),
+        # PHONE_MAX counts characters, separators included; 7 digits keeps the
+        # digit rule satisfied so only the length decides.
+        pytest.param(
+            "phone",
+            "1234567" + "." * (PHONE_MAX - 7),
+            "1234567" + "." * (PHONE_MAX - 6),
+            id="phone-length",
+        ),
+        pytest.param("phone", "1" * 7, "1" * 6, id="phone-fewest-digits"),
+        pytest.param("phone", "1" * 15, "1" * 16, id="phone-most-digits"),
+        pytest.param("message", "x" * MESSAGE_MAX, "x" * (MESSAGE_MAX + 1), id="message-length"),
+        pytest.param("offer", "1", "0", id="smallest-offer"),
+        pytest.param("offer", str(OFFER_MAX), str(OFFER_MAX + 1), id="largest-offer"),
+    ],
+)
+def test_each_limit_accepts_its_edge_and_refuses_one_past_it(
+    field: str, at_limit: str, past_limit: str
+) -> None:
+    accepted = form(**{field: at_limit})
+    refused = form(**{field: past_limit})
+
+    assert accepted.is_valid, accepted.errors
+    assert field in refused.errors
 
 
 @pytest.mark.parametrize("field", ["name", "email", "phone", "offer"])
